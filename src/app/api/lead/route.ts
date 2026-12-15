@@ -2,25 +2,28 @@ import { appendFile } from 'node:fs/promises'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
 import { leadSchema, type LeadInput } from '@/lib/lead'
+import { leadToRow } from '@/lib/leads-board'
 import { sendLeadEmails } from '@/lib/mail'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { sendLeadWhatsApp } from '@/lib/whatsapp'
+import { canWriteLeads, createAdminSupabase } from '@/lib/supabase'
 
 export const runtime = 'nodejs'
 
 /**
- * Enregistre le lead en base pour qu'il apparaisse sur le tableau (Kanban), en
- * plus de l'email. Ne lève jamais : un échec base ne doit pas perdre un lead.
+ * Enregistre la demande pour le tableau des leads. Silencieux si Supabase n'est
+ * pas configuré, et ne lève jamais : l'email reste le canal qui compte, une
+ * base indisponible ne doit pas faire échouer l'envoi du formulaire.
  */
-async function saveToDb(lead: LeadInput): Promise<{ saved: boolean; error?: string }> {
-  const admin = createAdminClient()
-  if (!admin) return { saved: false, error: 'supabase-not-configured' }
-  const { error } = await admin.from('leads').insert({ status: 'a_traiter', data: lead })
-  if (error) {
-    console.error('[lead] enregistrement base échoué', error.message)
-    return { saved: false, error: error.message }
+async function saveLead(lead: LeadInput): Promise<{ saved: boolean; error?: string }> {
+  if (!canWriteLeads) return { saved: false, error: 'supabase-not-configured' }
+
+  try {
+    const { error } = await createAdminSupabase().from('leads').insert(leadToRow(lead))
+    if (error) throw new Error(error.message)
+    return { saved: true }
+  } catch (error) {
+    console.error('[lead] enregistrement en base échoué', error)
+    return { saved: false, error: error instanceof Error ? error.message : 'unknown' }
   }
-  return { saved: true }
 }
 
 /**
@@ -60,12 +63,14 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: true })
   }
 
-  const [{ sent, error }, { saved }, { sent: waSent }] = await Promise.all([
-    sendLeadEmails(lead),
-    saveToDb(lead),
-    sendLeadWhatsApp(lead),
-  ])
-  await archive(lead, { emailSent: sent, emailError: error, dbSaved: saved, whatsappSent: waSent })
+  // En parallèle : la base ne doit pas retarder l'email, ni l'inverse.
+  const [mail, storage] = await Promise.all([sendLeadEmails(lead), saveLead(lead)])
+  await archive(lead, {
+    emailSent: mail.sent,
+    emailError: mail.error,
+    leadSaved: storage.saved,
+    storageError: storage.error,
+  })
 
   return NextResponse.json({ ok: true })
 }

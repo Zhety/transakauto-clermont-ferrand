@@ -1,7 +1,7 @@
 # Transakauto Clermont-Fd — site d'acquisition de leads
 
 Site vitrine + acquisition de leads pour l'agence d'intermédiation automobile Transakauto Clermont-Fd
-(AP AUTOMOBILE, 8 Avenue Jean Curabet, 63170 Aubière).
+(AP AUTOMOBILE, 8 avenue Jean Curabet, 63170 Aubière).
 Trois pages utiles : accueil, demande d'estimation, demande de reprise. Chaque demande part par email.
 
 Stack : Next.js 15 (App Router) · React 19 · Tailwind 4 · nodemailer · zod.
@@ -53,15 +53,15 @@ Données société vérifiées au registre national des entreprises :
 | | |
 | --- | --- |
 | Raison sociale | AP AUTOMOBILE (SAS) |
-| Siège / agence | 8 Avenue Jean Curabet, 63170 Aubière |
+| Siège / agence | 8 avenue Jean Curabet, 63170 Aubière |
 | SIREN / SIRET | 930 899 000 / 930 899 000 00010 |
-| RCS | Clermont-Fd 930 899 000 |
+| RCS | Clermont-Ferrand 930 899 000 |
 | TVA | FR82 930 899 000 |
 | APE | 45.11Z — commerce de voitures et de véhicules automobiles légers |
 | Immatriculation | 10 juillet 2024 |
-| Direction | Audrey Quiclet (président) |
+| Direction | Audrey Quiclet (présidente) |
 | Téléphone | 06 76 42 76 03 |
-| Email | contact@transakautoclermontferrand.com |
+| Email | clermont-ferrandsud@transakauto.com |
 | Horaires | lundi-samedi 10h-19h (dimanche fermé) |
 
 ## Questions des formulaires
@@ -79,15 +79,12 @@ Pour ajouter un champ : l'ajouter au schéma zod, à `leadRows()` (récap email)
 
 ## Déploiement Vercel
 
-Le projet Vercel appartient à l'équipe `transakauto-clermont-fd`, en plan Hobby. Sur ce plan,
-Vercel **bloque** les commits d'un auteur qui n'est pas membre du projet (« Deployment was
-blocked »)… mais seulement pour les dépôts **privés**. Le dépôt GitHub est donc **public** depuis
-le 4 novembre 2026, comme celui de Montluçon : un `git push` sur `main` déploie en production
-sans autre manipulation. Ne pas le repasser en privé sans transférer d'abord le projet Vercel sur
-un compte de l'agence.
+```bash
+npx vercel        # première fois : lie le projet
+npx vercel --prod
+```
 
-Le dépôt ne contient aucun secret : les variables vivent dans Vercel → Settings → Environment
-Variables et dans `.env.local` (ignoré par Git). Garder cette règle.
+Reporter les variables d'environnement dans Vercel → Settings → Environment Variables.
 Sur Vercel le système de fichiers est en lecture seule : l'archive `.leads.jsonl` n'y est pas
 écrite, l'email est le seul canal — d'où l'importance de tester le SMTP après le premier déploiement.
 
@@ -102,93 +99,49 @@ Sur Vercel le système de fichiers est en lecture seule : l'archive `.leads.json
   destination directe aux annonces.
 - Mentions légales et politique de confidentialité sont en place — Google Ads les exige.
 
+## Référencement (SEO)
+
+- **Pages de référencement** : une page par recherche locale qui compte (vente rapide,
+  dépôt-vente, crédit / LOA, voitures d'occasion, guide des documents, Riom,
+  Issoire, Thiers). Leur contenu vit dans
+  [`src/lib/landing-pages.ts`](src/lib/landing-pages.ts) ; ajouter un objet suffit, la route
+  (`src/app/(site)/[slug]`), le sitemap, le pied de page et les liens « Voir aussi » suivent.
+  Chaque objet a un `kind` : `service`, `city` (liste « Zone d'intervention ») ou `guide`
+  (données structurées `Article`). Chaque texte doit rester **propre à sa page** : des pages « ville » identiques au nom près sont
+  traitées par Google comme des pages satellites et pénalisent tout le site.
+- `/estimation` et `/reprise` ont un texte et une FAQ **sous** le formulaire : le référencement
+  ne retarde pas la conversion des visiteurs venus des annonces.
+- Titres et H1 contiennent la ville ; chaque page a son URL canonique, un fil d'Ariane et des
+  données structurées (`AutoDealer` sur l'accueil avec coordonnées GPS, `Service`,
+  `BreadcrumbList`, `FAQPage`). Helpers dans [`src/lib/seo.ts`](src/lib/seo.ts).
+- Sitemap : dates `lastmod` fixes, à mettre à jour quand le texte d'une page change.
+- `SITE.profiles` ([`src/lib/site.ts`](src/lib/site.ts)) : y ajouter l'URL de la fiche Google
+  Business Profile et de la page Facebook dès qu'elles existent.
+
+Hors du code, ce qui pèse le plus sur le classement local :
+
+1. **Fiche Google Business Profile** de l'agence, vérifiée, avec le lien vers le site, les
+   horaires, des photos, et des **avis clients** sollicités après chaque vente.
+2. **Google Search Console** : propriété « domaine » vérifiée par un enregistrement TXT chez
+   OVH, puis sitemap `sitemap.xml` soumis.
+3. **Liens entrants** : la page agence du réseau
+   (annonces.transakauto.com/concessionnaire-voiture-occasion/agence-clermont-ferrand-sud) ne renvoie pas
+   vers ce site, à demander au réseau ; même chose pour la boutique Leboncoin, PagesJaunes et
+   la page Facebook. Nom, adresse et téléphone identiques partout.
+
 ## Anti-spam
 
 Champ leurre caché (`website`) dans le formulaire : s'il est rempli, la route répond `ok` sans
 envoyer d'email, pour ne pas indiquer au robot ce qui l'a démasqué.
-
-## Plaquette PDF
-
-Onglet **Plaquette PDF** du tableau (`leads.transakautoclermontferrand.com/plaquette`) : on colle le
-lien d'une fiche mandat mytransak, la plaquette de présentation du véhicule (format magazine
-Transakauto : couverture noire, touches de rose, Poppins) arrive dans la liste, prête à être
-envoyée aux acheteurs. Même chose depuis le terminal :
-
-```bash
-npm run plaquette -- "https://mytransak.transakauto.com/shop-clermont-ferrand-sud-79/mandat/12345/details"
-npm run plaquette -- <lien> plaquette.pdf --sans-agent   # sans appel à l'agent
-```
-
-### Agent sans frais : Claude Code sur le Mac de l'agence
-
-L'agence ne veut pas payer d'API. L'agent rédacteur est donc Claude Code sur le Mac de l'agence,
-couvert par l'abonnement, lancé en mode automatique (`claude -p`, binaire du CLI ou celui embarqué
-par l'extension VS Code, voir `src/lib/plaquette/claude-code.ts`). Deux circuits :
-
-- **Depuis le site** : l'onglet dépose une demande dans la table `plaquettes` (script
-  `supabase/plaquettes.sql`, bucket de stockage `plaquettes`). Le service `scripts/plaquette-worker.mts`
-  tourne sur le Mac, interroge `GET /api/board/plaquette/worker?action=claim` toutes les 15 s avec
-  le jeton `PLAQUETTE_WORKER_TOKEN` (même valeur dans Vercel et dans `.env.local` du Mac), lit la
-  fiche, prépare le dossier de travail, fait rédiger le contenu par Claude Code, met en page et
-  dépose le PDF (`?action=done`). L'onglet affiche la file, l'état « agent connecté / hors ligne »
-  et le bouton Télécharger (lien signé, une heure). Installation permanente sur le Mac :
-  `bash scripts/install-worker.sh` (agent launchd `com.transakauto.plaquette-worker-clermont`,
-  journal dans `plaquettes/worker.log`) ; retrait : `bash scripts/uninstall-worker.sh`. Test sans
-  le site : `npm run plaquette:worker -- --une-fois <lien>`. Le même Mac fait tourner le service
-  jumeau de Montluçon (`com.transakauto.plaquette-worker`) : les deux cohabitent.
-- **À la main dans Claude Code** : `/plaquette <lien mytransak>` (skill
-  `~/.claude/skills/plaquette/SKILL.md`) enchaîne `--preparer`, la rédaction de `contenu.json`
-  après lecture des planches-contact, puis `--contenu`.
-
-Le bouton « Version rapide » de l'onglet reste produit par le site lui-même, sans agent : photos
-dans l'ordre, sans légendes. Le dossier `plaquettes/` est ignoré par Git. Si le Mac est éteint,
-les demandes attendent ; rien n'est perdu.
-
-Un montant de **frais d'intermédiation** peut être saisi à côté du lien (facultatif) : il remplace,
-sur la couverture et dans les mentions, celui de la fiche mytransak. Colonne `road_fees_eur` de la
-table `plaquettes` (`supabase/plaquettes_mise_a_la_route.sql`). En ligne de commande : `--frais 300`.
-
-Ce que fait la route `POST /api/board/plaquette` (`src/lib/plaquette/`) :
-
-1. **Connexion à mytransak** (`mytransak-auth.ts`) par le bouton « Se connecter avec Seenaps » :
-   SAML en HTTP pur, session gardée en mémoire et rouverte quand elle expire. Identifiants dans
-   `MYTRANSAK_EMAIL` / `MYTRANSAK_PASSWORD`.
-2. **Lecture des onglets** Informations, Photos et Équipements du mandat (`mytransak-scrape.ts`) :
-   prix de vente, frais d'intermédiation, commercial, fiche véhicule, carte grise, photos dans
-   l'ordre du reportage, options enregistrées et dotation Autorigin. Rien d'interne (prix net
-   vendeur, marge, vendeur, VIN) ne sort du scraper vers le PDF.
-3. **Photos** redimensionnées avec sharp (`photos.ts`) pour un PDF de 2 à 4 Mo.
-4. **Agent** : regarde toutes les photos et les données, choisit les 4 photos « points forts »,
-   6 extérieures et 6 intérieures, écrit les légendes, les 8 points forts et l'accroche, estime la
-   valeur neuve. Sortie structurée (zod), revalidée dans `content.ts`. Sans agent ou en cas
-   d'erreur, la plaquette sort quand même avec un contenu générique.
-5. **Mise en page** (`pdf.ts`, @react-pdf/renderer, Poppins embarquée dans `src/assets/fonts`) :
-   7 pages A4 — couverture noire avec la **première photo du reportage** (toujours elle), points
-   forts, extérieur, intérieur, fiche technique et équipements, galerie complète, garantie et
-   contact (coordonnées de `src/lib/site.ts`).
-
-Règles de contenu voulues par l'agence : jamais le mot « obligatoires » à côté des frais
-d'intermédiation ; mention « des erreurs peuvent se glisser dans ce document » en couverture et
-dans les mentions légales ; aucune donnée calculée (pas de capacité de remorquage ni de charge
-utile) ; grille de garantie **Standard** (690 / 890 / 1 290 €) ou **Haut de gamme** (990 / 1 290 /
-1 890 €, pour les 4x4, plus de 14 CV fiscaux ou plus de 50 000 € neuf), le choix étant fait par
-le code d'après la carte grise et l'estimation de l'agent (`decideWarranty`). Les tarifs et le
-détail des frais vivent dans `src/lib/plaquette/content.ts`.
-
-Mise en service : exécuter `supabase/plaquettes.sql` dans Supabase → SQL Editor ; reporter dans
-Vercel `MYTRANSAK_EMAIL`, `MYTRANSAK_PASSWORD` et `PLAQUETTE_WORKER_TOKEN` (variables sensibles) ;
-sur le Mac, `.env.local` avec les mêmes valeurs puis `bash scripts/install-worker.sh`. La route
-déclare `maxDuration = 300` ; si Vercel refuse cette valeur au déploiement, la ramener à 60 dans
-`src/app/api/board/plaquette/route.ts`.
 
 ## Google Ads — configuration de référence
 
 **Toute modification se fait ici d'abord, puis dans l'interface.** Ne pas improviser :
 ces valeurs sont la source de vérité, alignées sur le compte de Metz.
 
-| | Clermont-Fd | (Metz, pour mémoire) |
+| | Clermont-Ferrand | (Metz, pour mémoire) |
 | --- | --- | --- |
-| Campagne | `Recherche — Vendeurs — Clermont-Fd` | `Recherche — Vendeurs — Metz Nancy` |
+| Campagne | `Recherche — Vendeurs — Clermont-Ferrand` | `Recherche — Vendeurs — Metz Nancy` |
 | Budget | 10 €/jour | 10 €/jour |
 | Enchères | Maximiser les clics, CPC max 1 € | idem |
 | URL finale | `https://transakautoclermontferrand.com/estimation` | — |
@@ -199,7 +152,7 @@ ces valeurs sont la source de vérité, alignées sur le compte de Metz.
 ### Titres (30 caractères max)
 
 ```
-Vendre sa voiture à Clermont-Fd
+Vendre sa voiture à Clermont-Ferrand
 Estimation gratuite sous 24h
 Nous vendons votre voiture
 Estimez votre voiture en 2 min
@@ -222,7 +175,7 @@ Vous gardez votre voiture
 Estimation gratuite sous 24h. Nous vendons votre voiture à votre place, en sécurité.
 Photos, annonce, visites, essais, paiement : on gère tout. Vous encaissez le prix.
 Commission due uniquement le jour de la vente. Véhicule non vendu, vous ne payez rien.
-Agence à Clermont-Fd. Toutes marques, tout kilométrage, crédit ou LOA en cours accepté.
+Agence à Clermont-Ferrand. Toutes marques, tout kilométrage, crédit ou LOA en cours accepté.
 ```
 
 ### Liens annexes (texte 25 car., descriptions 35 car.)
@@ -249,7 +202,7 @@ Toutes marques, tout km
 Crédit et LOA acceptés
 Papiers pris en charge
 Vous gardez votre voiture
-Agence à Clermont-Fd
+Agence à Clermont-Ferrand
 ```
 
 Autres composants (images, promotions, prix) : non utilisés. « Options d'URL des
@@ -280,25 +233,25 @@ Conseil à la vente
 ### Mots clés
 
 ```
-[vendre sa voiture clermont-fd]
-[vendre ma voiture clermont-fd]
-[estimation voiture clermont-fd]
-"vendre sa voiture clermont-fd"
+[vendre sa voiture clermont-ferrand]
+[vendre ma voiture clermont-ferrand]
+[estimation voiture clermont-ferrand]
+"vendre sa voiture clermont-ferrand"
 "vendre sa voiture allier"
-"vendre voiture clermont-fd"
+"vendre voiture clermont-ferrand"
 "vendre ma voiture rapidement"
 "estimation voiture gratuite"
 "estimer ma voiture gratuitement"
 "combien vaut ma voiture"
 "faire estimer sa voiture"
-"reprise voiture clermont-fd"
-"rachat voiture clermont-fd"
+"reprise voiture clermont-ferrand"
+"rachat voiture clermont-ferrand"
 "racheter ma voiture"
 "faire reprendre sa voiture"
 "vendre voiture credit en cours"
 "vendre voiture loa"
-"depot vente voiture clermont-fd"
-"mandataire auto clermont-fd"
+"depot vente voiture clermont-ferrand"
+"mandataire auto clermont-ferrand"
 "vendre sa voiture sans se deplacer"
 ```
 
@@ -311,6 +264,296 @@ Conseil à la vente
 ```
 
 Ne pas exclure `occasion` : beaucoup de vendeurs écrivent « vendre ma voiture d'occasion ».
+
+## Tableau des leads
+
+Outil interne servi sur `leads.transakautoclermontferrand.com` : un middleware réécrit ce sous-domaine
+vers `/board`, le site public et le tableau vivent donc dans le même déploiement. Les pages
+`/board*` n'ont ni en-tête, ni pied de page, ni balise publicitaire, et sont en `noindex`.
+
+- **Connexion** : Supabase Auth, email + mot de passe. Un compte doit exister dans
+  Authentication → Users **et** être déclaré dans la table `members`, sinon les règles RLS ne
+  laissent rien voir.
+- **Commerciaux** : la table `members` liste toute l'équipe. Une personne sans compte (pas
+  d'email) n'ouvre pas le tableau mais peut recevoir des leads dans « Commercial en charge ».
+  Les commerciaux se créent depuis la page Utilisateurs du tableau (la migration `006` n'en
+  pré-remplit aucun).
+- **Kanban** : quatre colonnes — À traiter, Ne répond pas, Non RDV, Oui RDV.
+- **Temps réel** : une demande envoyée depuis le site apparaît sans rafraîchir.
+- **Fiche détaillée** : elle réutilise `leadRows()`, le récapitulatif des emails.
+- **Notes d'appel** : chaque fiche a un journal (table `lead_notes`) — une note par appel,
+  horodatée et signée par son auteur. Pas de modification ; la suppression (bouton « Supprimer »
+  sur la note) est réservée à son auteur et aux administrateurs (migration `007`). La dernière
+  note s'affiche en résumé sur la carte.
+- **Date de rappel** : `leads.callback_at`, saisie sur la fiche. Elle s'affiche sur la carte
+  (rouge si dépassée, magenta si c'est aujourd'hui) et trie la colonne « À rappeler », le
+  prochain rappel en premier.
+
+### Mise en route
+
+1. Créer un projet Supabase **propre à Clermont-Ferrand** — ne pas réutiliser celui de Metz, la table
+   `leads` n'a pas de colonne agence et les demandes se mélangeraient.
+2. Exécuter [`supabase/schema.sql`](supabase/schema.sql) dans le SQL Editor.
+3. Renseigner `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` et
+   `SUPABASE_SERVICE_ROLE_KEY` en local et dans Vercel.
+4. Créer les comptes dans Authentication → Users, puis les insérer dans `members` (l'`id` est
+   celui du compte). Ensuite, la page **Utilisateurs** du tableau gère l'équipe : avec un email,
+   la personne reçoit un compte (mot de passe généré, affiché une seule fois) ; sans email, c'est
+   un simple nom à qui attribuer des leads, sans accès au tableau.
+5. Chez OVH, ajouter un `CNAME` `leads` vers `cname.vercel-dns.com.` (le domaine est déjà
+   rattaché au projet Vercel).
+
+Base déjà en service : ne pas rejouer `schema.sql`, exécuter les migrations de
+[`supabase/migrations/`](supabase/migrations/) dans l'ordre (`004` seule dans sa requête, puis
+`005`, `006` et `007`). Tant qu'une migration manque, le tableau le signale dans un bandeau rouge au premier
+enregistrement refusé.
+
+La route `/api/lead` écrit en base avec la clé de service, en parallèle de l'envoi des emails :
+si Supabase est indisponible, la demande part quand même par email.
+
+### Déploiement depuis ce dossier
+
+Le projet Vercel appartient à l'équipe `transakauto-clermont-fd`, en plan Hobby. Sur ce plan,
+Vercel **bloque** les commits d'un auteur qui n'est pas membre du projet (« Deployment was
+blocked »)… mais seulement pour les dépôts **privés**. Le dépôt GitHub est donc **public** depuis
+le 4 novembre 2026, comme celui de Montluçon : un `git push` sur `main` déploie en production
+sans autre manipulation. Ne pas le repasser en privé sans transférer d'abord le projet Vercel sur
+un compte de l'agence.
+
+Le dépôt ne contient aucun secret : les variables vivent dans Vercel et dans `.env.local`
+(ignoré par Git). Garder cette règle.
+
+## Espace agence (ventes, commissions, rentabilité)
+
+Second outil interne, servi sur `agence.transakautoclermontferrand.com` (réécrit vers `/agence` par le
+même middleware que le tableau des leads ; `/agence` sur le domaine principal fonctionne aussi).
+Même projet Supabase, mais des tables à part (`agency_users`, `agency_sales`, `agency_costs`,
+migration [`010_agence.sql`](supabase/migrations/010_agence.sql)).
+
+- **Connexion par identifiant.** Un commercial se connecte avec un identifiant `prenom.nom` et le
+  mot de passe qu'un administrateur lui donne depuis la page **Équipe** (modifiable à tout moment).
+  Supabase Auth n'acceptant qu'un e-mail, le compte est créé côté serveur
+  ([`/api/agence/equipe`](src/app/api/agence/equipe/route.ts)) avec l'adresse technique
+  `prenom.nom@agence.transakautoclermontferrand.com`, rapprochée de `agency_users` comme une adresse
+  Gmail (migration [`012_identifiants.sql`](supabase/migrations/012_identifiants.sql)). La
+  connexion par compte Google reste possible pour les membres déclarés avec une adresse Gmail
+  (les administrateurs). Un membre « sans connexion » ne se connecte pas : un admin saisit ses
+  ventes à sa place. Un compte inconnu voit « Accès non autorisé ».
+- **Interface** : menu latéral fixe (Ventes, Alertes, Charges, Équipe selon le rôle), saisie et
+  modification d'une vente dans une fenêtre, sélecteur de mois avec calendrier, historique mois
+  par mois dont chaque ligne se déplie sur le tableau des ventes du mois.
+- **Acheteur.** Chaque vente porte le nom, le prénom et l'adresse de l'acheteur (migration
+  `014_acheteur.sql`, adresse en trois champs numéro et rue / code postal / ville depuis `016_adresse_acheteur.sql`), obligatoires à la saisie ; l'agent compare le nom au document et signale
+  seulement si l'adresse est identique ou non, sans la recopier.
+- **Dossier de vente.** Six pièces par vente : bon de réservation,
+  attestation de vente, informations relatives à la vente, certificat de cession, carte grise
+  barrée, garantie (migration `015_dossier_vente.sql`, colonne `kind`). Chaque emplacement accepte un
+  PDF, des photos ou la caméra du téléphone ; le navigateur assemble le tout en un seul PDF
+  (`pdf-lib`), l'envoie directement au bucket avec un lien signé (`prepare` / `commit` dans
+  [`/api/agence/documents`](src/app/api/agence/documents/route.ts)) et le nomme
+  `AAAAMMJJ_IMMAT_MARQUE_MODELE_NOM DU DOC.pdf`. Le commercial peut enregistrer sans les pièces,
+  mais la commission et la marge garantie n'apparaissent (et ne sont comptées) que lorsque les six pièces sont au vert, conformes selon l'agent ou contrôlées par un admin. Les feux se rafraîchissent seuls toutes les 15 s tant que l'agent travaille. La
+  vente porte aussi le vendeur (propriétaire, nom et adresse en trois champs, migration `017_adresse_vendeur.sql`) et le net vendeur (prix du véhicule seul).
+- **Vente scindée.** Case en bas de la fiche : un commercial fait l'entrée du mandat, un second la
+  sortie (choisi dans l'équipe, migration `019_vente_scindee.sql`, colonne `split_with`). La
+  commission agent est partagée en deux (`agentShare()`), le second voit la vente et ses pièces
+  dans ses ventes sans pouvoir la modifier ; le net agence ne change pas.
+- **Contrôles (admins).** Une ligne par véhicule vendu et un feu par pièce : vert = conforme à la
+  saisie ou contrôlé, jaune = écart, doute (manuscrit incertain) ou illisible, rouge = pièce
+  manquante, gris = en attente de l'agent. Clic sur un feu : aperçu, « Contrôlé », « Revérifier »,
+  « Remplacer », ou dépôt direct si la pièce manque.
+- **Historique des dépôts.** Une pièce typée remplacée ou retirée n'est jamais effacée (migration
+  [`028_historique_pieces.sql`](supabase/migrations/028_historique_pieces.sql) : `version`,
+  `replaced_at`, `replaced_by`). Chaque nouveau dépôt du même type porte le numéro suivant ; dès le
+  deuxième, le feu passe au jaune avec un badge « ×N » dans Contrôles et la commission du
+  commercial reste masquée jusqu'au « Contrôlé » d'un admin. L'aperçu liste les versions
+  précédentes (date, déposant, verdict de l'agent) et permet de les ouvrir. Seules les « autres
+  pièces » sont réellement supprimées.
+- **Justificatifs et agent factures.** Dans la fenêtre de vente, le commercial glisse la facture
+  ou le bon de commande (PDF, 20 Mo max). Le fichier va dans le bucket privé `agency-docs` via
+  [`/api/agence/documents`](src/app/api/agence/documents/route.ts) (dépôt, aperçu par lien
+  signé, retrait) et une ligne `agency_sale_documents` attend l'agent (migration
+  [`013_documents_ventes.sql`](supabase/migrations/013_documents_ventes.sql)). L'agent est un
+  service local du Mac de l'agence (dossier `agent_tsk_facture_clermont`, hors dépôt) : il réclame les
+  pièces à [`/api/agence/verification/worker`](src/app/api/agence/verification/worker/route.ts)
+  (jeton `FACTURE_WORKER_TOKEN` ou, à défaut, `PLAQUETTE_WORKER_TOKEN`), fait lire le PDF par
+  Claude Code, compare avec la vente saisie (date, véhicule, immatriculation, mise à la route,
+  intermédiation, extension de garantie, total) et renvoie un verdict conforme / écart /
+  illisible avec le détail champ par champ, sans recopier les coordonnées du client. La page
+  **Alertes** (admins, pastille dans le menu) montre les pièces à contrôler avec l'aperçu du PDF
+  et le verdict ; l'admin marque « Vérifié », peut rouvrir ou renvoyer à l'agent. Une vente
+  modifiée après contrôle repasse automatiquement en vérification (trigger).
+- **Commercial** : saisit ses ventes (véhicule, immatriculation, mise à la route TTC,
+  intermédiation TTC, extension de garantie, coûts garantie / prépa esthétique / Cash Sentinel à
+  36 € HT par défaut). Il voit son chiffre du mois en direct (ventes, total TTC, CA HT, commission)
+  et un récapitulatif par mois. Il ne voit que ses propres ventes (RLS).
+- **Administrateur** : tableau de bord du mois pour toute l'équipe (par commercial et vente par
+  vente), **Charges** (fixes mensuelles reportées automatiquement, ou ponctuelles), seuil de
+  rentabilité HT et résultat du mois, historique mois par mois.
+- **Calculs** ([`src/lib/agency.ts`](src/lib/agency.ts), `computeSale()`), règles de l'agence :
+  inter HT = inter TTC / 1,2 ; MAR HT = MAR TTC / 1,2 ; marge garantie = extension − coût
+  garantie (0 sans extension) ; TCA = 18 % de la marge garantie ; commission agent =
+  (inter HT + MAR HT + marge garantie) × 40 % − (TCA + coût garantie + Cash Sentinel) × 40 % ;
+  commission agence = le reste − 60 % de ces mêmes coûts. **Net agence** = commission agence −
+  prépa esthétique. Résultat du mois = Σ net agence − charges HT du mois.
+
+### Mise en route
+
+1. Exécuter [`010_agence.sql`](supabase/migrations/010_agence.sql) dans Supabase → SQL Editor.
+2. Activer Google dans Supabase → Authentication → Sign In / Providers → Google. Il faut un
+   identifiant OAuth créé dans la [console Google Cloud](https://console.cloud.google.com/apis/credentials)
+   (type « Application Web »), avec comme URI de redirection autorisée l'adresse de rappel que
+   Supabase affiche (`https://<projet>.supabase.co/auth/v1/callback`). Coller l'ID client et le
+   secret dans Supabase.
+3. Supabase → Authentication → URL Configuration → **Redirect URLs** : ajouter
+   `https://agence.transakautoclermontferrand.com/api/agence/callback` et
+   `https://transakautoclermontferrand.com/api/agence/callback` (plus `http://localhost:3200/api/agence/callback`
+   pour le développement).
+4. Chez OVH, zone DNS : un `CNAME` `agence` vers `cname.vercel-dns.com.`, puis ajouter le domaine
+   `agence.transakautoclermontferrand.com` au projet Vercel (Settings → Domains).
+
+Aucune variable d'environnement nouvelle : l'outil réutilise celles du tableau des leads.
+
+## Plaquette PDF
+
+Onglet **Plaquette PDF** du tableau (`leads.<domaine>/plaquette`) : on colle le lien d'une fiche
+mandat mytransak, la plaquette de présentation du véhicule se télécharge, prête à être envoyée aux
+acheteurs. Même chose depuis le terminal :
+
+```bash
+npm run plaquette -- "https://mytransak.transakauto.com/shop-clermont-ferrand-sud-79/mandat/37906/details"
+npm run plaquette -- <lien> plaquette.pdf --sans-agent   # sans appel à l'agent
+```
+
+**Contrôle technique et entretiens.** Les pièces déposées sur le mandat dans mytransak (onglet
+Documents → « Documents déposés », rubriques « Contrôle technique » et « Entretiens / Frais récents »)
+sont lues par l'agent, qui en fait un résumé sur une page « Contrôle technique & entretien » ajoutée
+avant la page Garantie : résultat et validité du contrôle, interventions avec date, kilométrage,
+travaux et montant. Les coordonnées (noms, adresses, e-mails, téléphones, immatriculation, VIN) ne
+doivent jamais y figurer : l'agent reçoit la consigne et `sanitizeHistory()` (`src/lib/plaquette/content.ts`)
+retire ensuite tout ce qui y ressemble. Les documents originaux ne sont pas joints au PDF.
+
+### Agent sans frais : Claude Code sur le Mac de l'agence
+
+L'agence ne veut pas payer d'API. L'agent rédacteur est donc Claude Code sur le Mac de l'agence,
+couvert par l'abonnement, lancé en mode automatique (`claude -p`, binaire du CLI ou celui embarqué
+par l'extension VS Code, voir `src/lib/plaquette/claude-code.ts`). Deux circuits :
+
+- **Depuis le site** : l'onglet dépose une demande dans la table `plaquettes` (migration `008`,
+  bucket de stockage `plaquettes`). Le service `scripts/plaquette-worker.mts` tourne sur le Mac,
+  interroge `GET /api/board/plaquette/worker?action=claim` toutes les 15 s avec le jeton
+  `PLAQUETTE_WORKER_TOKEN` (même valeur dans Vercel et dans `.env.local` du Mac), lit la fiche,
+  prépare le dossier de travail, fait rédiger le contenu par Claude Code, met en page et dépose le
+  PDF (`?action=done`). L'onglet affiche la file, l'état « agent connecté / hors ligne » et le
+  bouton Télécharger (lien signé, une heure). Installation permanente sur le Mac :
+  `bash scripts/install-worker.sh` (agent launchd `com.transakauto.plaquette-worker-clermont`, journal dans
+  `plaquettes/worker.log`) ; retrait : `bash scripts/uninstall-worker.sh`. Test sans le site :
+  `npm run plaquette:worker -- --une-fois <lien>`.
+- **À la main dans Claude Code** : `/plaquette <lien mytransak>` (skill
+  `~/.claude/skills/plaquette/SKILL.md`) enchaîne `--preparer`, la rédaction de `contenu.json`
+  après lecture des planches-contact, puis `--contenu`.
+
+Le bouton « Version rapide » de l'onglet reste produit par le site lui-même, sans agent : photos
+dans l'ordre, sans légendes. Le dossier `plaquettes/` est ignoré par Git. Si le Mac est éteint,
+les demandes attendent ; rien n'est perdu.
+
+Un montant de **frais d'intermédiation** peut être saisi à côté du lien (facultatif) : il remplace,
+sur la couverture et dans les mentions, celui de la fiche mytransak. Colonne `road_fees_eur` de la
+table `plaquettes` (`supabase/migrations/009_plaquettes_mise_a_la_route.sql`). En ligne de commande : `--frais 300`.
+
+Ce que fait la route `POST /api/board/plaquette` (`src/lib/plaquette/`) :
+
+1. **Connexion à mytransak** (`mytransak-auth.ts`) par le bouton « Se connecter avec Seenaps » :
+   SAML en HTTP pur, session gardée en mémoire et rouverte quand elle expire. Identifiants dans
+   `MYTRANSAK_EMAIL` / `MYTRANSAK_PASSWORD`.
+2. **Lecture des onglets** Informations, Photos et Équipements du mandat (`mytransak-scrape.ts`) :
+   prix de vente, frais d'intermédiation, commercial, fiche véhicule, carte grise, photos dans
+   l'ordre du reportage, options enregistrées et dotation Autorigin. Rien d'interne (prix net
+   vendeur, marge, vendeur, VIN) ne sort du scraper vers le PDF.
+3. **Photos** redimensionnées avec sharp (`photos.ts`) pour un PDF de 2 à 4 Mo.
+4. **Agent** (`agent.ts`, Claude via `ANTHROPIC_API_KEY`) : regarde toutes les photos et les
+   données, choisit les 4 photos « points forts », 6 extérieures et 6 intérieures, écrit les
+   légendes, les 8 points forts et l'accroche, estime la valeur neuve. Sortie structurée (zod),
+   revalidée dans `content.ts`. Sans clé ou en cas d'erreur, la plaquette sort quand même avec un
+   contenu générique (photos dans l'ordre, sans légendes).
+5. **Mise en page** (`pdf.ts`, @react-pdf/renderer, Poppins embarquée dans `src/assets/fonts`) :
+   7 pages A4 — couverture noire avec la **première photo du reportage** (toujours elle), points
+   forts, extérieur, intérieur, fiche technique et équipements, galerie complète, garantie et
+   contact.
+
+Règles de contenu voulues par l'agence : jamais le mot « obligatoires » à côté des frais
+d'intermédiation ; mention « des erreurs peuvent se glisser dans ce document » en couverture et
+dans les mentions légales ; aucune donnée calculée (pas de capacité de remorquage ni de charge
+utile) ; grille de garantie **Standard** (690 / 890 / 1 290 €) ou **Haut de gamme** (990 / 1 290 /
+1 890 €, pour les 4x4, plus de 14 CV fiscaux ou plus de 50 000 € neuf), le choix étant fait par
+le code d'après la carte grise et l'estimation de l'agent (`decideWarranty`). Les tarifs et le
+détail des frais vivent dans `src/lib/plaquette/content.ts`.
+
+Variables à reporter dans Vercel : `MYTRANSAK_EMAIL`, `MYTRANSAK_PASSWORD`, `ANTHROPIC_API_KEY`
+(facultatif : `PLAQUETTE_MODEL`). La route déclare `maxDuration = 300` ; si Vercel refuse cette
+valeur au déploiement, la ramener à 60 dans `src/app/api/board/plaquette/route.ts`.
+
+## Leads Meta (formulaires instantanés)
+
+Les formulaires instantanés Facebook / Instagram ne passent pas par le site : le prospect ne le
+visite jamais. Meta notifie `POST /api/meta/leads`, qui va chercher le contenu du lead sur l'API
+Graph, l'enregistre et prévient l'agence par email — exactement comme une demande du site.
+
+| Variable | Rôle |
+| --- | --- |
+| `META_APP_SECRET` | signe les notifications ; sans elle tout est refusé (401) |
+| `META_VERIFY_TOKEN` | chaîne libre, à saisir à l'identique dans Meta lors de l'abonnement |
+| `META_PAGE_ACCESS_TOKEN` | jeton de la Page, avec `leads_retrieval` et `pages_show_list` |
+
+### Mise en route
+
+1. developers.facebook.com → créer une application **Business**, y ajouter le produit
+   **Webhooks** et **Connexion Facebook pour les entreprises**.
+2. Webhooks → objet **Page** → URL de rappel `https://transakautoclermontferrand.com/api/meta/leads`,
+   jeton de vérification = `META_VERIFY_TOKEN`, puis s'abonner au champ **leadgen**.
+3. Générer un jeton d'accès de Page (permissions `leads_retrieval`, `pages_show_list`,
+   `pages_manage_metadata`) et l'échanger contre un **jeton longue durée**.
+4. Renseigner les trois variables en local et dans Vercel.
+
+### Importer l'historique du Centre de prospects
+
+Le webhook ne reçoit que les **nouveaux** leads. Les prospects déjà présents dans le Centre de
+prospects se récupèrent une fois, avec :
+
+```bash
+node --env-file=.env.local scripts/import-meta-leads.mjs --dry   # compte sans écrire
+node --env-file=.env.local scripts/import-meta-leads.mjs         # importe
+```
+
+Le script parcourt tous les formulaires de la Page, pagine les leads et les insère avec la même
+correspondance de champs que la passerelle. Il est **rejouable** : un lead déjà importé est
+ignoré grâce à la contrainte d'unicité sur `meta_lead_id`. La date d'origine (`created_time`) est
+conservée, l'historique s'affiche donc au bon moment dans le kanban.
+
+### Correspondance des champs
+
+La passerelle reconnaît les questions par leur nom, en français comme en anglais : `full_name`,
+`first_name`, `email`, `phone`, `city`, `post_code`, plus `marque`, `modèle`, `année`,
+`immatriculation`, `kilométrage` et `informations complémentaires`.
+
+Le formulaire en service pose « Marque de votre véhicule », « Modèle », « Immatriculation » et
+« Informations complémentaires (kilométrage, frais à prévoir, options…) ». Ce dernier champ sert
+deux fois : le premier nombre qu'il contient devient le kilométrage, et le texte entier est
+conservé en commentaire — c'est souvent là que se trouvent les frais à prévoir.
+
+Les caractéristiques absentes restent vides — la migration
+[`003_meta_leads.sql`](supabase/migrations/003_meta_leads.sql) les a rendues facultatives.
+Le type de demande est déduit du nom du formulaire : « reprise » ou « rachat » dans le titre
+donne une demande de reprise, sinon une estimation.
+
+Un lead Meta porte `meta_lead_id`, sous contrainte d'unicité : Meta rejoue les événements non
+acquittés, et un même lead ne peut donc pas être inséré deux fois.
+
+### Origine dans le tableau
+
+Chaque fiche du kanban affiche d'où vient la demande — **Meta**, **Google Ads** ou **Site** —
+déduite de `meta_lead_id`, puis des paramètres `fbclid` / `gclid` / `utm_source` captés dans
+l'URL pour les demandes du site.
 
 ## Mise en ligne — reste à faire
 

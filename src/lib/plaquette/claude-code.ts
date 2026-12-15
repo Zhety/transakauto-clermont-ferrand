@@ -54,6 +54,13 @@ export function findClaudeBinary(): string {
 
 function promptFor(work: WorkDir): string {
   const sheets = work.sheetPaths.map((file) => path.basename(file)).join(', ')
+  const documents = work.documentPaths.map((file) => `documents/${path.basename(file)}`).join(', ')
+  const historyStep = documents
+    ? `4. Ouvre chaque pièce déposée sur le mandat : ${documents} (la rubrique de chacune est dans dossier.json → documents). Remplis history :
+   - inspection, d'après le procès-verbal de contrôle technique : date, result (« Favorable »…), validUntil, mileage, remarks (défaillances en clair, tableau vide si aucune) ; null s'il n'y a pas de PV.
+   - maintenance, d'après les factures, carnets ou relevés d'entretien : items { date, mileage, work en français (90 caractères max), amountEur TTC ou null }, de la plus récente à la plus ancienne, 10 au plus ; note : une phrase de synthèse ou chaîne vide ; null s'il n'y a aucune pièce d'entretien.
+   Confidentialité absolue : aucun nom de personne ni de société cliente, aucune adresse, e-mail, téléphone, IBAN, numéro de client ou de facture, immatriculation ni VIN. Seuls les faits techniques, dates, kilométrages et montants. Le nom d'un garage ou d'une concession peut être cité, jamais ses coordonnées.`
+    : `4. Ce dossier ne contient aucune pièce (contrôle technique, factures) : history vaut null.`
   return `Tu prépares le contenu de la plaquette PDF du véhicule décrit dans ce dossier de travail.
 
 1. Lis le fichier dossier.json (fiche mandat, carte grise, options, dotation de série, nombre de photos).
@@ -68,6 +75,7 @@ function promptFor(work: WorkDir): string {
    - highlights : exactement 8 points forts { title, detail } tirés des options, de la dotation et de ce que confirment les photos.
    - newPriceEstimateEur : ton estimation du prix catalogue TTC du véhicule neuf dans cette version avec ses options, à l'année de mise en circulation, ou null si tu ne sais vraiment pas.
    - isFourWheelDrive : true seulement si le véhicule a 4 roues motrices.
+${historyStep}
 
 Règles : français sobre, sans superlatifs ni points d'exclamation ; rien qui ne figure dans le dossier ou qui ne soit visible sur les photos ; aucune donnée calculée ; la photo 1 est toujours la couverture, ne la choisis jamais ailleurs ; une photo ne sert qu'une fois ; pas de gros plans de défauts, de rayures ni de pneus dans featured.
 
@@ -97,19 +105,39 @@ export interface LocalAgentOptions {
   log?: (step: string) => void
 }
 
-/** Lance Claude Code sur le dossier de travail et renvoie le contenu validé. */
-export async function writeContentWithClaudeCode(work: WorkDir, options: LocalAgentOptions = {}): Promise<LocalAgentRun> {
+export interface StructuredRunOptions<T> extends LocalAgentOptions {
+  prompt: string
+  schema: z.ZodType<T>
+  /** Dossier de travail : Claude Code n'ouvre que ce qu'il contient. */
+  cwd: string
+  system: string
+  maxTurns?: number
+}
+
+export interface StructuredRun<T> {
+  value: T
+  binary: string
+  costUsd: number | null
+  turns: number | null
+}
+
+/**
+ * Lance Claude Code en mode automatique (`claude -p`, outil Read seulement) et
+ * renvoie sa sortie structurée validée par le schéma. Couvert par l'abonnement
+ * du Mac : aucune clé API, aucun crédit.
+ */
+export async function runClaudeStructured<T>(options: StructuredRunOptions<T>): Promise<StructuredRun<T>> {
   const binary = findClaudeBinary()
   const log = options.log ?? (() => {})
   const model = options.model ?? process.env.PLAQUETTE_CLAUDE_MODEL
   const timeoutMs = options.timeoutMs ?? 15 * 60 * 1000
 
-  const schema = z.toJSONSchema(agentSchema) as Record<string, unknown>
+  const schema = z.toJSONSchema(options.schema) as Record<string, unknown>
   delete schema.$schema
 
   const args = [
     '-p',
-    promptFor(work),
+    options.prompt,
     '--output-format',
     'json',
     '--json-schema',
@@ -117,9 +145,9 @@ export async function writeContentWithClaudeCode(work: WorkDir, options: LocalAg
     '--allowedTools',
     'Read',
     '--max-turns',
-    '25',
+    String(options.maxTurns ?? 25),
     '--append-system-prompt',
-    SYSTEM,
+    options.system,
   ]
   if (model) args.push('--model', model)
 
@@ -130,7 +158,7 @@ export async function writeContentWithClaudeCode(work: WorkDir, options: LocalAg
 
   log(`Rédaction par Claude Code (${path.basename(path.dirname(path.dirname(path.dirname(binary))))})`)
   const raw = await new Promise<string>((resolve, reject) => {
-    const child = spawn(binary, args, { cwd: work.dir, env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(binary, args, { cwd: options.cwd, env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     const timer = setTimeout(() => {
@@ -171,16 +199,22 @@ export async function writeContentWithClaudeCode(work: WorkDir, options: LocalAg
     }
   }
 
-  const validated = agentSchema.safeParse(candidate)
+  const validated = options.schema.safeParse(candidate)
   if (!validated.success) {
     const issues = validated.error.issues.map((issue) => `${issue.path.join('.') || '(racine)'} : ${issue.message}`)
     throw new PlaquetteError(`Contenu de Claude Code invalide — ${issues.slice(0, 4).join(' · ')}`, 'upstream')
   }
 
   return {
-    content: validated.data,
+    value: validated.data,
     binary,
     costUsd: typeof parsed.total_cost_usd === 'number' ? parsed.total_cost_usd : null,
     turns: typeof parsed.num_turns === 'number' ? parsed.num_turns : null,
   }
+}
+
+/** Lance Claude Code sur le dossier de travail et renvoie le contenu validé. */
+export async function writeContentWithClaudeCode(work: WorkDir, options: LocalAgentOptions = {}): Promise<LocalAgentRun> {
+  const run = await runClaudeStructured({ ...options, prompt: promptFor(work), schema: agentSchema, cwd: work.dir, system: SYSTEM })
+  return { content: run.value, binary: run.binary, costUsd: run.costUsd, turns: run.turns }
 }

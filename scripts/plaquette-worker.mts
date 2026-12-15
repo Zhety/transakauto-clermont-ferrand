@@ -6,8 +6,15 @@
  * prépare le dossier de travail, fait rédiger le contenu par Claude Code
  * (abonnement, pas de clé API), met en page le PDF et le dépose sur le site.
  *
+ * Depuis la 1.1.0, il tient aussi à jour l'historique d'entretien des
+ * véhicules du stock (onglet « Véhicules » de l'espace agence) : il retrouve le
+ * mandat mytransak de chaque VO, lit les pièces déposées (contrôle technique,
+ * scans « ENTRETIEN ») avec Claude Code et renvoie le résumé au site. Tout se
+ * passe sur ce Mac ; le serveur ne fait que distribuer et ranger.
+ *
  *   npm run plaquette:worker                  service permanent (installé par scripts/install-worker.sh)
  *   npm run plaquette:worker -- --une-fois <lien mytransak> [--frais 300]   un seul traitement, PDF écrit en local, sans le site
+ *   npm run plaquette:worker -- --historique <VO…>   lit l'historique d'un véhicule et l'affiche, sans le site
  *
  * .env.local : MYTRANSAK_EMAIL, MYTRANSAK_PASSWORD, PLAQUETTE_WORKER_TOKEN,
  * PLAQUETTE_SITE_URL (défaut : https://leads.transakautoclermontferrand.com),
@@ -17,14 +24,16 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { buildPlaquette, filenameFor, loadDossier, slug, type AgentKind, type LoadedDossier } from '../src/lib/plaquette/build'
 import { writeContentWithClaudeCode } from '../src/lib/plaquette/claude-code'
+import { DEFAULT_SHOP, collectMandateHistory, findMandateByRef, mandateUrl } from '../src/lib/plaquette/history'
 import { PlaquetteError } from '../src/lib/plaquette/types'
 import { prepareWorkDir } from '../src/lib/plaquette/workdir'
 
-const VERSION = '1.0.0'
+const VERSION = '1.2.0'
 const SITE = (process.env.PLAQUETTE_SITE_URL ?? 'https://leads.transakautoclermontferrand.com').replace(/\/$/, '')
 const TOKEN = process.env.PLAQUETTE_WORKER_TOKEN ?? ''
 const POLL_MS = Number(process.env.PLAQUETTE_POLL_MS ?? 15_000)
 const WORK_ROOT = path.resolve('plaquettes')
+const HISTORY_ROOT = path.resolve('plaquettes', 'historiques')
 
 const stamp = () => new Date().toISOString().slice(11, 19)
 const log = (message: string) => console.log(`${stamp()} ${message}`)
@@ -39,7 +48,16 @@ interface Produced {
 }
 
 /** Fiche → dossier de travail → Claude Code → PDF. Repli générique si Claude Code échoue. */
-async function produce(url: string, requestId: string, feesEur: number | null = null): Promise<Produced> {
+async function produce(input: string, requestId: string, feesEur: number | null = null): Promise<Produced> {
+  // Demande déposée depuis la fiche véhicule de l'espace agence : seulement le numéro VO.
+  let url = input.trim()
+  if (/^VO\d{4,12}$/i.test(url)) {
+    const ref = url.toUpperCase()
+    log(`Recherche du mandat ${ref} sur mytransak`)
+    const found = await findMandateByRef(DEFAULT_SHOP, ref, log)
+    if (!found) throw new PlaquetteError(`Aucun mandat ${ref} trouvé sur mytransak`, 'upstream')
+    url = found.sourceUrl
+  }
   const loaded: LoadedDossier = await loadDossier(url, log)
   const { dossier, assets } = loaded
   const dir = path.join(WORK_ROOT, `${slug(dossier.ref)}-${requestId.slice(0, 8)}`)
@@ -110,19 +128,34 @@ async function handle(request: QueuedRequest) {
   log(`Demande ${request.id.slice(0, 8)} : ${request.url}${feesEur !== null ? ` · frais d'intermédiation ${feesEur} €` : ''}`)
   try {
     const produced = await produce(request.url, request.id, feesEur)
-    await api('done', {
-      id: request.id,
-      method: 'POST',
-      body: new Uint8Array(produced.pdf),
-      headers: {
-        'Content-Type': 'application/pdf',
-        'x-plaquette-filename': encodeURIComponent(produced.filename),
-        'x-plaquette-agent': produced.agent === 'local' ? 'claude-code' : 'generique',
-        'x-plaquette-ref': encodeURIComponent(produced.ref),
-        'x-plaquette-title': encodeURIComponent(produced.title),
-        ...(produced.note ? { 'x-plaquette-note': encodeURIComponent(produced.note.slice(0, 500)) } : {}),
-      },
-    })
+    const deposit = () =>
+      api('done', {
+        id: request.id,
+        method: 'POST',
+        body: new Uint8Array(produced.pdf),
+        headers: {
+          'Content-Type': 'application/pdf',
+          'x-plaquette-filename': encodeURIComponent(produced.filename),
+          'x-plaquette-agent': produced.agent === 'local' ? 'claude-code' : 'generique',
+          'x-plaquette-ref': encodeURIComponent(produced.ref),
+          'x-plaquette-title': encodeURIComponent(produced.title),
+          ...(produced.note ? { 'x-plaquette-note': encodeURIComponent(produced.note.slice(0, 500)) } : {}),
+        },
+      })
+    // Le PDF est déjà produit : si le dépôt échoue (stockage saturé, réseau),
+    // on réessaie quelques fois plutôt que de tout regénérer.
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await deposit()
+        break
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        const transient = /→ 5\d\d|fetch failed|timeout|aborted/i.test(message)
+        if (!transient || attempt >= 5) throw error
+        log(`Dépôt du PDF refusé (${message.slice(0, 120)}), nouvel essai ${attempt}/4 dans ${5 * attempt} s`)
+        await new Promise((resolve) => setTimeout(resolve, 5_000 * attempt))
+      }
+    }
     log(`Demande ${request.id.slice(0, 8)} : PDF déposé (${(produced.pdf.length / 1024 / 1024).toFixed(1)} Mo, ${produced.agent})`)
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
@@ -132,6 +165,59 @@ async function handle(request: QueuedRequest) {
     } catch (failError) {
       log(`Impossible de signaler l'erreur au site : ${failError instanceof Error ? failError.message : failError}`)
     }
+  }
+}
+
+// --- Historique d'entretien des véhicules du stock ------------------------------
+
+interface HistoryJob {
+  listingId: string
+  sourceRef: string
+  previousStatus: string
+  knownSignature: string | null
+}
+
+async function historyApi(action: string, init: RequestInit & { id?: string } = {}): Promise<Record<string, unknown>> {
+  const url = new URL('/api/agence/vehicules/worker', SITE)
+  url.searchParams.set('action', action)
+  if (init.id) url.searchParams.set('id', init.id)
+  const response = await fetch(url, {
+    ...init,
+    headers: { Authorization: `Bearer ${TOKEN}`, 'x-plaquette-worker-version': VERSION, 'Content-Type': 'application/json', ...(init.headers ?? {}) },
+    redirect: 'manual',
+    signal: AbortSignal.timeout(60_000),
+  })
+  const data = (await response.json().catch(() => ({}))) as Record<string, unknown>
+  if (!response.ok || data.ok !== true) {
+    throw new Error(`historique ${action} → ${response.status} ${JSON.stringify(data).slice(0, 200)}`)
+  }
+  return data
+}
+
+async function handleHistory(job: HistoryJob) {
+  const tag = `Historique ${job.sourceRef}`
+  log(`${tag} : ${job.previousStatus === 'a_lire' ? 'première lecture' : 'vérification des pièces'}`)
+  const dir = path.join(HISTORY_ROOT, `${slug(job.sourceRef)}-${Date.now().toString(36)}`)
+  try {
+    const result = await collectMandateHistory(DEFAULT_SHOP, job.sourceRef, dir, { knownSignature: job.knownSignature, log: (step) => log(`${tag} : ${step}`) })
+    const body = {
+      mandateId: result.dossier.mandateId,
+      mandateUrl: mandateUrl(DEFAULT_SHOP, result.dossier.mandateId),
+      signature: result.signature,
+      documents: result.documents,
+      unchanged: result.unchanged,
+      history: result.read?.history ?? null,
+      agent: 'claude-code',
+    }
+    const outcome = await historyApi('done', { id: job.listingId, method: 'POST', body: JSON.stringify(body) })
+    log(`${tag} : ${result.unchanged ? 'pièces inchangées' : result.documents.length ? `${result.read?.history ? 'résumé déposé' : 'pièces illisibles'} (${result.documents.length} pièce${result.documents.length > 1 ? 's' : ''}${result.read?.turns ? `, ${result.read.turns} tours` : ''})` : 'aucune pièce sur le mandat'} → ${String(outcome.status)}`)
+    if (result.read === null) await fs.rm(dir, { recursive: true, force: true }).catch(() => undefined)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    log(`${tag} en erreur : ${message}`)
+    await historyApi('fail', { id: job.listingId, method: 'POST', body: JSON.stringify({ error: message.slice(0, 2000) }) }).catch((failError) =>
+      log(`Impossible de signaler l'erreur au site : ${failError instanceof Error ? failError.message : failError}`),
+    )
   }
 }
 
@@ -154,6 +240,13 @@ async function loop() {
         await handle(request)
         continue // une autre demande attend peut-être
       }
+      // Pas de plaquette en attente : un historique de véhicule, peut-être.
+      const job = ((await historyApi('claim')).job as HistoryJob | null) ?? null
+      if (job) {
+        idleTicks = 0
+        await handleHistory(job)
+        continue
+      }
       if (++idleTicks % 40 === 1) log('En veille, aucune demande')
     } catch (error) {
       // Première erreur tout de suite, puis une ligne toutes les dix minutes environ.
@@ -165,7 +258,21 @@ async function loop() {
 
 const args = process.argv.slice(2)
 const once = args.indexOf('--une-fois')
-if (once >= 0) {
+const historyOnce = args.indexOf('--historique')
+if (historyOnce >= 0) {
+  const ref = (args[historyOnce + 1] ?? '').toUpperCase()
+  if (!/^VO\d{4,12}$/.test(ref)) {
+    console.error('Usage : npm run plaquette:worker -- --historique <VO…>')
+    process.exit(1)
+  }
+  try {
+    const result = await collectMandateHistory(DEFAULT_SHOP, ref, path.join(HISTORY_ROOT, `${slug(ref)}-essai`), { log })
+    console.log(JSON.stringify({ mandat: result.dossier.mandateId, pieces: result.documents, historique: result.read?.history ?? null, tours: result.read?.turns ?? null }, null, 2))
+  } catch (error) {
+    console.error(error instanceof PlaquetteError ? `${error.kind} : ${error.message}` : error)
+    process.exit(2)
+  }
+} else if (once >= 0) {
   const url = args[once + 1]
   if (!url) {
     console.error('Usage : npm run plaquette:worker -- --une-fois <lien mytransak> [--frais <montant>]')

@@ -7,49 +7,55 @@
 export const SITE = {
   name: 'Transakauto Clermont-Fd',
   legalName: 'AP AUTOMOBILE (SAS)',
-  tagline: "Agence d'intermédiation automobile à Clermont-Fd",
+  tagline: "Agence d'intermédiation automobile à Clermont-Ferrand",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://transakautoclermontferrand.com',
 
   phone: '+33 6 76 42 76 03',
   phoneDisplay: '06 76 42 76 03',
-  email: 'contact@transakautoclermontferrand.com',
+  email: 'clermont-ferrandsud@transakauto.com',
 
   address: {
-    street: '8 Avenue Jean Curabet',
+    street: '8 avenue Jean Curabet',
     postalCode: '63170',
     city: 'Aubière',
     country: 'France',
   },
 
+  /** Coordonnées GPS de l'adresse (Base Adresse Nationale). */
+  geo: { latitude: 45.751421, longitude: 3.116047 },
+
   hours: 'Du lundi au samedi, 10h - 19h',
+
+  /**
+   * Pages qui présentent l'agence ailleurs sur le web (données structurées
+   * `sameAs`). Y ajouter l'URL de la fiche Google Business Profile et de la
+   * page Facebook dès qu'elles existent.
+   */
+  profiles: ['https://annonces.transakauto.com/concessionnaire-voiture-occasion/agence-clermont-ferrand-sud'],
+
+  /** Voitures en vente à l'agence : nos annonces (recopiées depuis la page agence du réseau). */
+  stockUrl: 'https://annonces.transakautoclermontferrand.com',
 
   // Mentions légales
   siret: 'SIRET 930 899 000 00010',
-  rcs: 'RCS Clermont-Fd 930 899 000',
+  rcs: 'RCS Clermont-Ferrand 930 899 000',
   vat: 'TVA intracommunautaire FR82 930 899 000',
   capital: 'Capital social de 1 000 €',
   director: 'Audrey Quiclet',
   hosting: 'Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA',
 
   areas: [
-    'Clermont-Fd',
+    'Clermont-Ferrand',
     'Aubière',
-    'Issoire',
     "Cournon-d'Auvergne",
-    'Lempdes',
     'Chamalières',
-    'Royat',
-    'Gerzat',
-    'Riom',
+    'Beaumont',
+    'Lempdes',
     'Pont-du-Château',
-    'Veyre-Monton',
-    'Lezoux',
-    'Volvic',
-    'Le Mont-Dore',
-    'Saint-Nectaire',
-    'Pontgibaud',
-    'Besse',
-    'Super-Besse',
+    'Riom',
+    'Issoire',
+    'Thiers',
+    'tout le Puy-de-Dôme (63)',
   ],
 } as const
 

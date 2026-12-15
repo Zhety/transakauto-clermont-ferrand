@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
+import { getCurrentMember } from '@/lib/board-auth'
 import { requireAgency } from '@/lib/plaquette/agencies'
 import { buildPlaquette } from '@/lib/plaquette/build'
 import { parseMandateUrl } from '@/lib/plaquette/mytransak-scrape'
 import { listPlaquetteRequests } from '@/lib/plaquette/queue-server'
 import { PlaquetteError } from '@/lib/plaquette/types'
-import { createAdminClient } from '@/lib/supabase/admin'
-import { getSessionContext } from '@/lib/supabase/session'
+import { canWriteLeads, createAdminSupabase } from '@/lib/supabase'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,8 +42,7 @@ function failure(error: unknown) {
 
 /** État de la file d'attente, pour le rafraîchissement de la page. */
 export async function GET() {
-  const { profile } = await getSessionContext()
-  if (!profile) {
+  if (!(await getCurrentMember())) {
     return NextResponse.json({ ok: false, errors: ['Connexion requise'] }, { status: 401 })
   }
   return NextResponse.json({ ok: true, ...(await listPlaquetteRequests()) })
@@ -51,8 +50,8 @@ export async function GET() {
 
 /** Dépose une demande (mode agent) ou renvoie tout de suite un PDF générique (mode rapide). */
 export async function POST(request: Request) {
-  const { profile } = await getSessionContext()
-  if (!profile) {
+  const current = await getCurrentMember()
+  if (!current) {
     return NextResponse.json({ ok: false, errors: ['Connexion requise'] }, { status: 401 })
   }
 
@@ -67,18 +66,17 @@ export async function POST(request: Request) {
     requireAgency(parseMandateUrl(url).shop)
 
     if (mode === 'agent') {
-      const admin = createAdminClient()
-      if (!admin) throw new PlaquetteError('Supabase non configuré', 'config')
-      const { data, error } = await admin
+      if (!canWriteLeads) throw new PlaquetteError('Supabase non configuré', 'config')
+      const { data, error } = await createAdminSupabase()
         .from('plaquettes')
-        .insert({ url, requested_by: profile.id, status: 'en_attente', ...(fees !== null ? { road_fees_eur: fees } : {}) })
+        .insert({ url, requested_by: current.member.id, status: 'en_attente', ...(fees !== null ? { road_fees_eur: fees } : {}) })
         .select('id')
         .single()
       if (error) {
         const column = /road_fees_eur/i.test(error.message)
         const missing = /relation .*plaquettes|schema cache/i.test(error.message)
         throw new PlaquetteError(
-          column ? 'La colonne des frais d’intermédiation manque : exécutez supabase/plaquettes_mise_a_la_route.sql dans Supabase → SQL Editor.' : missing ? 'La file d’attente n’existe pas encore : exécutez supabase/plaquettes.sql dans Supabase.' : error.message,
+          column ? 'La colonne des frais d’intermédiation manque : exécutez supabase/migrations/009_plaquettes_mise_a_la_route.sql dans Supabase → SQL Editor.' : missing ? 'La file d’attente n’existe pas encore : exécutez la migration 008 dans Supabase.' : error.message,
           'upstream',
         )
       }

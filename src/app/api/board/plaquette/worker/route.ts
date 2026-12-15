@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
-import { createAdminClient } from '@/lib/supabase/admin'
+import { canWriteLeads, createAdminSupabase } from '@/lib/supabase'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -30,17 +30,13 @@ function denied() {
   return NextResponse.json({ ok: false, errors: ['Jeton du service invalide'] }, { status: 401 })
 }
 
-function unconfigured() {
-  return NextResponse.json({ ok: false, errors: ['Supabase non configuré'] }, { status: 500 })
-}
-
 /** Message lisible quand la base n'est pas à jour : le service le répète dans son journal. */
 function dbFailure(message: string) {
   const missing = /relation .*plaquette|schema cache/i.test(message)
   return NextResponse.json(
     {
       ok: false,
-      errors: [missing ? 'Base non à jour : exécutez supabase/plaquettes.sql dans Supabase → SQL Editor' : message],
+      errors: [missing ? 'Base non à jour : exécutez supabase/migrations/008_plaquettes.sql dans Supabase → SQL Editor' : message],
     },
     { status: 500 },
   )
@@ -48,11 +44,11 @@ function dbFailure(message: string) {
 
 export async function GET(request: Request) {
   if (!authorized(request)) return denied()
-  const admin = createAdminClient()
-  if (!admin) return unconfigured()
+  if (!canWriteLeads) return NextResponse.json({ ok: false, errors: ['Supabase non configuré'] }, { status: 500 })
 
   const url = new URL(request.url)
   const action = url.searchParams.get('action')
+  const admin = createAdminSupabase()
 
   const { error: pingError } = await admin
     .from('plaquette_worker')
@@ -94,8 +90,7 @@ const failSchema = z.object({ error: z.string().min(1).max(2000) })
 
 export async function POST(request: Request) {
   if (!authorized(request)) return denied()
-  const admin = createAdminClient()
-  if (!admin) return unconfigured()
+  if (!canWriteLeads) return NextResponse.json({ ok: false, errors: ['Supabase non configuré'] }, { status: 500 })
 
   const url = new URL(request.url)
   const action = url.searchParams.get('action')
@@ -103,6 +98,7 @@ export async function POST(request: Request) {
   if (!z.string().uuid().safeParse(id).success) {
     return NextResponse.json({ ok: false, errors: ['Identifiant de demande invalide'] }, { status: 422 })
   }
+  const admin = createAdminSupabase()
 
   if (action === 'fail') {
     const parsed = failSchema.safeParse(await request.json().catch(() => null))
@@ -127,9 +123,18 @@ export async function POST(request: Request) {
     const filename = (decode('x-plaquette-filename') ?? 'plaquette.pdf').replace(/[^A-Za-z0-9._-]/g, '_')
     const pdfPath = `${id}/${filename}`
 
-    const { error: uploadError } = await admin.storage
-      .from('plaquettes')
-      .upload(pdfPath, pdf, { contentType: 'application/pdf', upsert: true })
+    // L'API Storage refuse parfois un dépôt quand son pool de connexions est
+    // plein (« Too many connections issued to the database ») : on réessaie
+    // avant de renvoyer l'erreur au worker.
+    let uploadError: { message: string } | null = null
+    for (let attempt = 0; attempt < 4; attempt++) {
+      if (attempt) await new Promise((resolve) => setTimeout(resolve, 700 * attempt))
+      const result = await admin.storage
+        .from('plaquettes')
+        .upload(pdfPath, pdf, { contentType: 'application/pdf', upsert: true })
+      uploadError = result.error
+      if (!uploadError) break
+    }
     if (uploadError) return NextResponse.json({ ok: false, errors: [`Dépôt du PDF impossible : ${uploadError.message}`] }, { status: 500 })
 
     const { error } = await admin

@@ -1,5 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { CITY_PAGES, PAGE_LINKS } from '@/lib/landing-pages'
 import { NAV, SITE } from '@/lib/site'
 import logo from '../../public/transakauto-logo.png'
 
@@ -12,7 +13,7 @@ export function Logo({ className = '', priority = false }: { className?: string;
     <Link href="/" className={`group inline-flex items-center gap-3 ${className}`} aria-label={`${SITE.name} — accueil`}>
       <Image src={logo} alt="Transakauto" height={38} priority={priority} className="h-9 w-auto sm:h-10" />
       <span className="hidden border-l border-white/25 pl-3 text-[11px] font-medium uppercase tracking-[0.28em] text-white/70 sm:block">
-        Clermont-Fd
+        Clermont-Ferrand
       </span>
     </Link>
   )
@@ -73,9 +74,22 @@ export function SiteFooter() {
             </li>
             <li>
               <Link href="/reprise" className="transition-colors hover:text-accent">
-                Demande de reprise
+                Rachat et reprise
               </Link>
             </li>
+            {[
+              '/vendre-sa-voiture-rapidement-clermont-ferrand',
+              '/depot-vente-voiture-clermont-ferrand',
+              '/vendre-voiture-credit-loa-clermont-ferrand',
+              '/voiture-occasion-clermont-ferrand',
+              '/documents-pour-vendre-sa-voiture',
+            ].map((path) => (
+              <li key={path}>
+                <Link href={path} className="transition-colors hover:text-accent">
+                  {PAGE_LINKS[path].label}
+                </Link>
+              </li>
+            ))}
             <li>
               <a href="/#process" className="transition-colors hover:text-accent">
                 Comment ça marche
@@ -89,7 +103,7 @@ export function SiteFooter() {
           </ul>
         </div>
 
-        <div className="min-w-0">
+        <div>
           <h3 className="text-sm font-semibold text-white">Contact</h3>
           <ul className="mt-4 space-y-2.5 text-sm">
             <li>
@@ -98,10 +112,7 @@ export function SiteFooter() {
               </a>
             </li>
             <li>
-              <a
-                href={`mailto:${SITE.email}`}
-                className="break-words transition-colors hover:text-accent"
-              >
+              <a href={`mailto:${SITE.email}`} className="transition-colors hover:text-accent">
                 {SITE.email}
               </a>
             </li>
@@ -116,6 +127,15 @@ export function SiteFooter() {
 
         <div>
           <h3 className="text-sm font-semibold text-white">Zone d&apos;intervention</h3>
+          <ul className="mt-4 space-y-2.5 text-sm">
+            {CITY_PAGES.map((page) => (
+              <li key={page.slug}>
+                <Link href={`/${page.slug}`} className="transition-colors hover:text-accent">
+                  {page.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
           <p className="mt-4 text-sm leading-relaxed">{SITE.areas.join(', ')}.</p>
         </div>
       </div>

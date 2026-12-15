@@ -60,7 +60,7 @@ export async function sendLeadEmails(lead: LeadInput): Promise<{ sent: boolean; 
   <div style="background:#f5f9ff;padding:24px;font-family:Segoe UI,Helvetica,Arial,sans-serif">
     <div style="max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e2e7f1;border-radius:14px;overflow:hidden">
       <div style="background:#000000;color:#ffffff;padding:22px 24px">
-        <div style="font-size:21px;font-weight:700;letter-spacing:.16em;color:#ffffff;line-height:1">TRANSAK<span style="color:#ec008c;font-weight:300">AUTO</span></div><div style="font-size:9px;font-weight:600;letter-spacing:.3em;color:#8e949d;margin-top:7px">CLERMONT-FD &middot; CONSEIL-ACHAT-VENTE</div>
+        <div style="font-size:21px;font-weight:700;letter-spacing:.16em;color:#ffffff;line-height:1">TRANSAK<span style="color:#ec008c;font-weight:300">AUTO</span></div><div style="font-size:9px;font-weight:600;letter-spacing:.3em;color:#8e949d;margin-top:7px">MONTLU&Ccedil;ON &middot; CONSEIL-ACHAT-VENTE</div>
         <div style="font-size:19px;font-weight:600;margin-top:12px">${escapeHtml(INTENT_LABELS[lead.intent])}</div>
       </div>
       <div style="height:4px;background:#ec008c;font-size:0;line-height:0">&nbsp;</div>
@@ -103,7 +103,7 @@ export async function sendLeadEmails(lead: LeadInput): Promise<{ sent: boolean; 
         <div style="background:#f5f9ff;padding:24px;font-family:Segoe UI,Helvetica,Arial,sans-serif">
           <div style="max-width:600px;margin:0 auto;background:#fff;border:1px solid #e2e7f1;border-radius:14px;padding:28px">
             <div style="background:#000000;border-radius:10px 10px 0 0;padding:16px 18px">
-              <div style="font-size:21px;font-weight:700;letter-spacing:.16em;color:#ffffff;line-height:1">TRANSAK<span style="color:#ec008c;font-weight:300">AUTO</span></div><div style="font-size:9px;font-weight:600;letter-spacing:.3em;color:#8e949d;margin-top:7px">CLERMONT-FD &middot; CONSEIL-ACHAT-VENTE</div>
+              <div style="font-size:21px;font-weight:700;letter-spacing:.16em;color:#ffffff;line-height:1">TRANSAK<span style="color:#ec008c;font-weight:300">AUTO</span></div><div style="font-size:9px;font-weight:600;letter-spacing:.3em;color:#8e949d;margin-top:7px">MONTLU&Ccedil;ON &middot; CONSEIL-ACHAT-VENTE</div>
             </div>
             <div style="height:4px;background:#ec008c;border-radius:0 0 3px 3px;font-size:0;line-height:0;margin-bottom:18px">&nbsp;</div>
             <h1 style="font-size:21px;margin:0 0 14px;color:#000000">Votre demande est bien enregistrée</h1>

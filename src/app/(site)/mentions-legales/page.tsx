@@ -26,8 +26,6 @@ export default function MentionsLegalesPage() {
             <br />
             {SITE.vat}
             <br />
-            {SITE.capital}
-            <br />
             Directeur de la publication : {SITE.director}
           </p>
         </div>

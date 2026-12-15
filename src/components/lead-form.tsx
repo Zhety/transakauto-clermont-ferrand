@@ -537,7 +537,7 @@ export function LeadForm({ intent }: { intent: LeadIntent }) {
               id="city"
               autoComplete="address-level2"
               className={field}
-              placeholder="Clermont-Fd"
+              placeholder="Clermont-Ferrand"
               value={contact.city}
               onChange={(event) => setContact({ ...contact, city: event.target.value })}
             />

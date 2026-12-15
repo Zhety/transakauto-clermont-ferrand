@@ -1,86 +1,69 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL
+const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+/**
+ * Sous-domaines servis par le même déploiement que le site public :
+ * `leads.` → /board (tableau des leads), `agence.` → /agence (ventes et pilotage),
+ * `annonces.` → /annonces (voitures en vente, pages publiques).
+ */
+const SUBDOMAINS: { prefix: string; path: string }[] = [
+  { prefix: 'leads.', path: '/board' },
+  { prefix: 'agence.', path: '/agence' },
+  { prefix: 'annonces.', path: '/annonces' },
+]
+
 /**
  * Deux rôles :
- *  1. Le sous-domaine `leads.transakautoclermontferrand.com` sert le tableau
- *     (les chemins nus sont réécrits vers /board/*).
- *  2. Le tableau est protégé : sans session, on renvoie vers /board/login.
- *
- * Le site public (autre hôte, hors /board) n'est pas touché.
+ *  - servir les outils internes sur leurs sous-domaines (le site public et les
+ *    outils vivent dans le même déploiement) ;
+ *  - rafraîchir la session Supabase, sans quoi elle expirerait au bout d'une
+ *    heure et l'agence serait déconnectée en pleine journée.
  */
 export async function middleware(request: NextRequest) {
-  const host = (request.headers.get('host') ?? '').split(':')[0]
-  const isLeadsHost = host.startsWith('leads.')
-  const originalPath = request.nextUrl.pathname
-
-  // Les routes API s'authentifient elles-mêmes (session pour /api/board/plaquette,
-  // jeton pour le service du Mac) : ni réécriture vers /board/api/… (404), ni
-  // renvoi vers la page de connexion.
-  if (originalPath.startsWith('/api/')) return NextResponse.next()
-
-  const isBoardRequest = isLeadsHost || originalPath.startsWith('/board')
-  if (!isBoardRequest) return NextResponse.next()
-
-  // Sur le sous-domaine leads.*, les chemins nus (/ , /admin…) deviennent /board/*
-  let path = originalPath
-  let rewriteNeeded = false
-  if (isLeadsHost && !path.startsWith('/board')) {
-    path = '/board' + (path === '/' ? '' : path)
-    rewriteNeeded = true
-  }
+  const host = request.headers.get('host') ?? ''
+  const tool = SUBDOMAINS.find((entry) => host.startsWith(entry.prefix))
 
   let response = NextResponse.next({ request })
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
+
+  const { pathname } = request.nextUrl
+
+  if (tool && (pathname === tool.path || pathname.startsWith(`${tool.path}/`))) {
+    // Le préfixe interne n'apparaît jamais sur le sous-domaine : un ancien lien
+    // ou une redirection interne est ramené au chemin propre (/, /login, …).
+    const clean = request.nextUrl.clone()
+    clean.pathname = pathname.slice(tool.path.length) || '/'
+    return NextResponse.redirect(clean, 308)
+  }
+
+  // Les routes API gardent leur chemin : les outils appellent /api/* depuis
+  // le sous-domaine, une réécriture les enverrait vers /board/api/... (404).
+  if (tool && !pathname.startsWith('/api')) {
+    const rewritten = request.nextUrl.clone()
+    rewritten.pathname = `${tool.path}${pathname === '/' ? '' : pathname}`
+    response = NextResponse.rewrite(rewritten)
+  }
+
+  if (url && anonKey) {
+    const supabase = createServerClient(url, anonKey, {
       cookies: {
-        getAll() {
-          return request.cookies.getAll()
-        },
-        setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
-          response = NextResponse.next({ request })
-          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options))
+        getAll: () => request.cookies.getAll(),
+        setAll: (list) => {
+          for (const { name, value } of list) request.cookies.set(name, value)
+          for (const { name, value, options } of list) response.cookies.set(name, value, options)
         },
       },
-    },
-  )
+    })
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser()
-
-  const carry = (target: NextResponse) => {
-    response.cookies.getAll().forEach((c) => target.cookies.set(c))
-    return target
-  }
-
-  const isLoginPage = path === '/board/login'
-
-  if (!user && !isLoginPage) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/board/login'
-    url.search = ''
-    return carry(NextResponse.redirect(url))
-  }
-
-  if (user && isLoginPage) {
-    const url = request.nextUrl.clone()
-    url.pathname = '/board'
-    return carry(NextResponse.redirect(url))
-  }
-
-  if (rewriteNeeded) {
-    const url = request.nextUrl.clone()
-    url.pathname = path
-    return carry(NextResponse.rewrite(url))
+    // Indispensable : c'est cet appel qui renouvelle le jeton.
+    await supabase.auth.getUser()
   }
 
   return response
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|ico|txt|xml|webp|woff2?)$).*)'],
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|icon.svg|.*\\.png$).*)'],
 }

@@ -32,7 +32,7 @@ export default function OpengraphImage() {
         <div style={{ display: 'flex', alignItems: 'baseline' }}>
           <div style={{ fontSize: 40, fontWeight: 700, color: '#ffffff', letterSpacing: 6 }}>TRANSAK</div>
           <div style={{ fontSize: 40, fontWeight: 400, color: '#ec008c', letterSpacing: 6 }}>AUTO</div>
-          <div style={{ fontSize: 18, color: '#8e949d', letterSpacing: 8, marginLeft: 24 }}>CLERMONT-FD</div>
+          <div style={{ fontSize: 18, color: '#8e949d', letterSpacing: 8, marginLeft: 24 }}>CLERMONT-FERRAND</div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column' }}>
@@ -43,7 +43,7 @@ export default function OpengraphImage() {
             au meilleur prix.
           </div>
           <div style={{ fontSize: 28, color: '#c4c8d0', marginTop: 28 }}>
-            Estimation gratuite sous 24h · Clermont-Fd, Issoire, Riom et tout le Puy-de-Dôme
+            Estimation gratuite sous 24h · Clermont-Ferrand, Riom, Issoire et tout le Puy-de-Dôme
           </div>
         </div>
 

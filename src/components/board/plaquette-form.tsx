@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { boardHref } from '@/lib/board-path'
 import {
   PLAQUETTE_STATUS_LABELS,
   type PlaquetteQueueState,
@@ -47,10 +48,12 @@ function parseFees(value: string): number | null {
  * immédiate, produite par le site.
  */
 export function PlaquetteForm({
+  base,
   userName,
   initialQueue,
   mytransakConfigured,
 }: {
+  base: string
   userName: string
   initialQueue: PlaquetteQueueState
   mytransakConfigured: boolean
@@ -164,7 +167,7 @@ export function PlaquetteForm({
         <div className="flex items-center gap-3">
           <span className="hidden text-sm text-muted sm:block">{userName}</span>
           <Link
-            href="/board"
+            href={boardHref(base, '')}
             className="rounded-full border border-line px-4 py-1.5 text-sm text-graphite transition-colors hover:border-ink hover:text-ink"
           >
             Leads
