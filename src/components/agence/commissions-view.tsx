@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import { type AgencySale, type AgencySettings, type AgencyUser, agencyUserName, currentMonthKey, formatDay, formatEuros, monthKey, monthLabel, monthRange } from '@/lib/agency'
+import { type AgencyAppointment, type AgencySale, type AgencySettings, type AgencyUser, agencyUserName, appointmentMonth, currentMonthKey, formatDay, formatEuros, monthKey, monthLabel, monthRange } from '@/lib/agency'
 import { type AgencyActivity, leadStats } from '@/lib/agency-activity'
 import { agencyHref } from '@/lib/agency-path'
 import { periodBounds } from '@/lib/agency-period'
@@ -23,6 +23,7 @@ const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? '
 export function CommissionsView({
   sales,
   users,
+  appointments,
   settings,
   leadsOverrides,
   activity,
@@ -30,6 +31,8 @@ export function CommissionsView({
 }: {
   sales: AgencySale[]
   users: AgencyUser[]
+  /** Rendez-vous pris par le call center : les « leads commerciaux » facturés à l'agence. */
+  appointments: Pick<AgencyAppointment, 'id' | 'seller_id' | 'scheduled_at'>[]
   settings: AgencySettings
   /** Leads saisis à la main, par clé `AAAA-MM:commercial`. */
   leadsOverrides: Record<string, number>
@@ -38,8 +41,8 @@ export function CommissionsView({
 }) {
   const current = currentMonthKey()
   const [month, setMonth] = useState(current)
-  const [params, setParams] = useState({ sellersCount: settings.commission_sellers_count, leboncoinPackHt: settings.leboncoin_pack_ht, leadPriceHt: settings.lead_price_ht })
-  const [draft, setDraft] = useState<ParamsDraft>({ sellers: String(settings.commission_sellers_count), pack: String(settings.leboncoin_pack_ht), lead: String(settings.lead_price_ht) })
+  const [params, setParams] = useState({ sellersCount: settings.commission_sellers_count, leboncoinPackHt: settings.leboncoin_pack_ht, leadPriceHt: settings.call_center_rdv_price_ht })
+  const [draft, setDraft] = useState<ParamsDraft>({ sellers: String(settings.commission_sellers_count), pack: String(settings.leboncoin_pack_ht), lead: String(settings.call_center_rdv_price_ht) })
   const [overrides, setOverrides] = useState(leadsOverrides)
   const [open, setOpen] = useState<Record<string, boolean>>({})
   const [error, setError] = useState<string | null>(null)
@@ -68,13 +71,15 @@ export function CommissionsView({
         const user = byId.get(id)
         const name = user ? agencyUserName(user) : 'Compte retiré'
         const attributed = attributedSales(monthSales, id)
-        const auto = leadStats(activity, bounds, id).leads
+        // Leads commerciaux = RDV call center du mois ; les leads du tableau (site, Meta, Google) sont rappelés à titre indicatif.
+        const auto = appointments.filter((item) => item.seller_id === id && appointmentMonth(item) === month).length
+        const boardLeads = leadStats(activity, bounds, id).leads
         const override = overrides[`${month}:${id}`]
         const leadsCount = override ?? auto
-        return { id, name, attributed, auto, override, leadsCount, tsk: tskStatement(attributed, leadsCount, params), flat: flatStatement(attributed, leadsCount, params) }
+        return { id, name, attributed, auto, boardLeads, override, leadsCount, tsk: tskStatement(attributed, leadsCount, params), flat: flatStatement(attributed, leadsCount, params) }
       })
       .sort((a, b) => b.flat.current - a.flat.current || a.name.localeCompare(b.name))
-  }, [users, monthSales, byId, activity, bounds, overrides, month, params])
+  }, [users, monthSales, byId, appointments, activity, bounds, overrides, month, params])
 
   const totals = useMemo(
     () =>
@@ -106,7 +111,7 @@ export function CommissionsView({
       .upsert([
         { key: 'commission_sellers_count', value: String(sellersCount) },
         { key: 'leboncoin_pack_ht', value: String(leboncoinPackHt) },
-        { key: 'lead_price_ht', value: String(leadPriceHt) },
+        { key: 'call_center_rdv_price_ht', value: String(leadPriceHt) },
       ])
     setSaving(false)
     if (dbError) return setError(describeError(dbError))
@@ -155,7 +160,7 @@ export function CommissionsView({
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Kpi label="Ventes du mois" value={String(totals.count)} hint={`${plural(sellers.length, 'commercial')} au relevé`} />
-        <Kpi label="Leads affectés" value={String(totals.leads)} hint={`× ${euros(params.leadPriceHt)} HT le lead`} />
+        <Kpi label="Leads commerciaux" value={String(totals.leads)} hint={`RDV call center × ${euros(params.leadPriceHt)} HT`} />
         <Kpi label="Actuelle (40 %)" value={euros(totals.current)} hint="40 % de la marge, règle en vigueur" />
         <Kpi label="Suivant tableau TSK" value={euros(totals.tsk)} hint="solde net des relevés, redevance locaux comprise" tone="accent" />
         <Kpi label="40 % après Leboncoin et leads" value={euros(totals.flat)} hint={`pack ${euros(params.leboncoinPackHt)} ÷ ${params.sellersCount} + leads, 40 % à la charge du commercial`} />
@@ -185,17 +190,18 @@ export function CommissionsView({
           </div>
           <div>
             <label className={labelCls} htmlFor="lead">
-              Prix HT d&apos;un lead
+              Prix HT d&apos;un lead (RDV call center)
             </label>
             <div className="relative">
               <input id="lead" inputMode="decimal" className={`${fieldCls} pr-8 text-right`} value={draft.lead} onChange={(e) => setDraft({ ...draft, lead: e.target.value })} />
               <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted">€</span>
             </div>
+            <p className="mt-1 text-xs text-muted">Le même prix que sur la page Retour call center.</p>
           </div>
         </div>
         <div className="mt-4 flex items-center justify-between gap-3">
           <p className="text-xs text-muted">
-            Les leads affectés sont comptés depuis le tableau des leads (date de réception, commercial affecté). Un nombre saisi sur la ligne d&apos;un commercial le remplace pour ce mois.
+            Les leads commerciaux sont les rendez-vous pris par le call center dans le mois (page Retour call center). Un nombre saisi sur la ligne d&apos;un commercial le remplace pour ce mois.
           </p>
           <button type="submit" disabled={saving} className={primaryBtn}>
             {saving ? 'Enregistrement…' : 'Enregistrer'}
@@ -228,7 +234,7 @@ export function CommissionsView({
                 </div>
                 <div className="flex items-center gap-2 text-sm">
                   <label htmlFor={`leads-${row.id}`} className="text-graphite">
-                    Leads affectés
+                    Leads commerciaux
                   </label>
                   <input
                     id={`leads-${row.id}`}
@@ -239,7 +245,7 @@ export function CommissionsView({
                     onBlur={(e) => void saveLeads(row.id, e.target.value)}
                     className="w-20 rounded-xl border border-line bg-white px-3 py-1.5 text-right text-sm text-ink outline-none focus:border-ink"
                   />
-                  <span className="text-xs text-muted">{row.override === undefined ? `${row.auto} comptés automatiquement` : `saisi · ${row.auto} au tableau`}</span>
+                  <span className="text-xs text-muted">{row.override === undefined ? `${plural(row.auto, 'RDV')} call center` : `saisi · ${plural(row.auto, 'RDV')} call center`} · {plural(row.boardLeads, 'lead')} du tableau</span>
                 </div>
               </div>
 

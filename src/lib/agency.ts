@@ -471,17 +471,15 @@ export interface AgencyAppointment {
 
 /** Réglages de l'agence (table `agency_settings`, clé / valeur). */
 export interface AgencySettings {
-  /** Prix HT facturé par le call center pour un rendez-vous. */
+  /** Prix HT facturé par le call center pour un rendez-vous (le « lead commercial » des relevés de commissionnement). */
   call_center_rdv_price_ht: number
   /** Relevés de commissionnement : nombre de vendeurs entre lesquels se partage le pack Leboncoin. */
   commission_sellers_count: number
   /** Pack vitrine Leboncoin mensuel, HT. */
   leboncoin_pack_ht: number
-  /** Prix HT d'un lead commercial affecté à un commercial. */
-  lead_price_ht: number
 }
 
-export const SETTINGS_DEFAULTS: AgencySettings = { call_center_rdv_price_ht: 0, commission_sellers_count: 3, leboncoin_pack_ht: 0, lead_price_ht: 0 }
+export const SETTINGS_DEFAULTS: AgencySettings = { call_center_rdv_price_ht: 0, commission_sellers_count: 3, leboncoin_pack_ht: 0 }
 
 export function parseSettings(rows: { key: string; value: string }[] | null | undefined): AgencySettings {
   const map = new Map((rows ?? []).map((row) => [row.key, row.value]))
@@ -493,7 +491,6 @@ export function parseSettings(rows: { key: string; value: string }[] | null | un
     call_center_rdv_price_ht: positive('call_center_rdv_price_ht'),
     commission_sellers_count: positive('commission_sellers_count'),
     leboncoin_pack_ht: positive('leboncoin_pack_ht'),
-    lead_price_ht: positive('lead_price_ht'),
   }
 }
 

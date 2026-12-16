@@ -10,7 +10,8 @@
  *       D  TCA                     E  achat de la garantie
  *       F  compte séquestre        G  préparation esthétique
  *       H  pack vitrine Leboncoin ÷ nombre de vendeurs ÷ ventes du commercial dans le mois
- *       I  leads affectés au commercial × prix du lead ÷ ventes du commercial dans le mois
+ *       I  leads commerciaux affectés au commercial (les rendez-vous pris par le call center,
+ *          au prix HT du RDV) × prix ÷ ventes du commercial dans le mois
  *       K  marge brute = C − (D + … + I)
  *       commission = K × (7,5 % + 12,5 %) = 20 %, ou × (12,5 % + 22,5 %) = 35 % dès que
  *       la marge brute du mois atteint 8 000 € HT ; redevance d'occupation des locaux
@@ -48,7 +49,7 @@ export interface CommissionParams {
   sellersCount: number
   /** Pack vitrine Leboncoin mensuel, HT. */
   leboncoinPackHt: number
-  /** Prix HT d'un lead commercial. */
+  /** Prix HT d'un lead commercial : le rendez-vous call center (`call_center_rdv_price_ht`). */
   leadPriceHt: number
 }
 

@@ -2,7 +2,7 @@ import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { CommissionsView } from '@/components/agence/commissions-view'
 import { AccessDenied, AgencyShell } from '@/components/agence/shell'
-import { type AgencySale, type AgencyUser, parseSettings } from '@/lib/agency'
+import { type AgencyAppointment, type AgencySale, type AgencyUser, parseSettings } from '@/lib/agency'
 import { loadAgencyActivity } from '@/lib/agency-activity-server'
 import { countAlerts, currentAgencyBase, getAgencySession } from '@/lib/agency-auth'
 import { agencyHref } from '@/lib/agency-path'
@@ -20,13 +20,14 @@ export default async function AgencyCommissionsPage() {
   if (session.user.role !== 'admin') redirect(agencyHref(base, ''))
 
   const supabase = createServerSupabase(await cookies())
-  const [{ data: sales }, { data: users }, { data: settings }, alerts] = await Promise.all([
+  const [{ data: sales }, { data: users }, { data: appointments }, { data: settings }, alerts] = await Promise.all([
     supabase.from('agency_sales').select('*').order('sold_at', { ascending: false }),
     supabase.from('agency_users').select('*').order('first_name'),
+    supabase.from('agency_appointments').select('id, seller_id, scheduled_at'),
     supabase.from('agency_settings').select('key, value'),
     countAlerts(),
   ])
-  // Leads du tableau rattachés aux commerciaux : compte automatique des leads affectés.
+  // Leads du tableau rattachés aux commerciaux, affichés à titre indicatif à côté des RDV call center.
   const activity = await loadAgencyActivity((users ?? []) as AgencyUser[])
 
   return (
@@ -34,6 +35,7 @@ export default async function AgencyCommissionsPage() {
       <CommissionsView
         sales={(sales ?? []) as AgencySale[]}
         users={(users ?? []) as AgencyUser[]}
+        appointments={(appointments ?? []) as Pick<AgencyAppointment, 'id' | 'seller_id' | 'scheduled_at'>[]}
         settings={parseSettings(settings)}
         leadsOverrides={Object.fromEntries(parseLeadsOverrides(settings))}
         activity={activity}
