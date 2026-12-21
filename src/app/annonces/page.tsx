@@ -3,24 +3,31 @@ import { ListingFilters } from '@/components/annonces/filters'
 import { ListingCard } from '@/components/annonces/listing-card'
 import { JsonLd } from '@/components/json-ld'
 import Link from 'next/link'
-import { ANNONCES_URL, applyFilters, brandCounts, distinct, listingUrl, parseFilters } from '@/lib/listings'
+import { ANNONCES_URL, applyFilters, brandCounts, dealerJsonLd, distinct, facetCounts, facetPath, listingName, listingUrl, parseFilters, websiteJsonLd, type FacetKind } from '@/lib/listings'
 import { fetchActiveListings } from '@/lib/listings-data'
 import { SITE } from '@/lib/site'
 
 export const revalidate = 600
 
 export const metadata: Metadata = {
-  title: "Voitures d'occasion à Clermont-Ferrand : nos véhicules en vente",
+  title: { absolute: "Voitures d'occasion à Clermont-Ferrand (Puy-de-Dôme) | Transakauto" },
   description:
     "Toutes les voitures d'occasion en vente à l'agence Transakauto de Clermont-Ferrand (Puy-de-Dôme) : garantie 3 mois incluse, paiement sécurisé, essai sur rendez-vous. Prix et photos à jour.",
   alternates: { canonical: ANNONCES_URL },
-  openGraph: { title: "Voitures d'occasion à Clermont-Ferrand — Transakauto", url: ANNONCES_URL },
+  openGraph: {
+    type: 'website',
+    locale: 'fr_FR',
+    siteName: SITE.name,
+    title: "Voitures d'occasion à Clermont-Ferrand — Transakauto",
+    url: ANNONCES_URL,
+    images: [{ url: `${SITE.url}/opengraph-image`, width: 1200, height: 630 }],
+  },
 }
 
 const FAQ = [
   {
-    q: 'Que comprennent les frais d’intermédiation ?',
-    a: 'Ils couvrent le courtage, le nettoyage du véhicule, une garantie 3 mois moteur, boîte et pont, et la plateforme de paiement sécurisé. Ils s’ajoutent au prix affiché et sont indiqués sur chaque fiche. Une garantie mécanique de 6 à 36 mois est possible en option.',
+    q: 'Que comprend l’achat d’une voiture à l’agence ?',
+    a: 'Le nettoyage du véhicule, une garantie 3 mois moteur, boîte et pont, et le paiement sur une plateforme sécurisée. Une garantie mécanique de 6 à 36 mois est possible en option.',
   },
   {
     q: 'Quels documents sont remis avec la voiture ?',
@@ -52,18 +59,18 @@ export default async function AnnoncesPage({ searchParams }: { searchParams: Sea
   return (
     <>
       <section className="bg-ink text-white">
-        <div className="mx-auto max-w-7xl px-5 py-14 text-center sm:py-20">
+        <div className="mx-auto max-w-7xl px-5 pb-12 pt-8 text-center sm:pb-14 sm:pt-10">
           <p className="text-[11px] font-medium uppercase tracking-[0.28em] text-accent">
             Transakauto Clermont-Fd : achat et vente de voitures d&apos;occasion dans le Puy-de-Dôme
           </p>
-          <h1 className="mt-4 text-3xl font-light sm:text-5xl">
-            Trouvez le véhicule <strong className="font-semibold">qui vous correspond</strong>
+          <h1 className="mt-3 text-3xl font-light sm:text-4xl">
+            Voitures d&apos;occasion <strong className="font-semibold">à Clermont-Ferrand</strong>
           </h1>
-          <p className="mx-auto mt-5 max-w-2xl text-sm leading-relaxed text-white/70">
+          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-white/70">
             Des voitures d&apos;occasion vendues par l&apos;agence Transakauto de Clermont-Ferrand, avec un conseiller qui vous accompagne
             de l&apos;essai à la remise des clés : garantie 3 mois incluse, paiement sécurisé.
           </p>
-          <div className="mt-6 inline-flex items-center gap-3 rounded-full bg-white px-5 py-2.5 text-left text-ink">
+          <div className="mt-5 inline-flex items-center gap-3 rounded-full bg-white px-5 py-2.5 text-left text-ink">
             <span className="text-accent" aria-hidden>
               ●
             </span>
@@ -133,6 +140,33 @@ export default async function AnnoncesPage({ searchParams }: { searchParams: Sea
             </ul>
           </nav>
         )}
+
+        {!active &&
+          (
+            [
+              ['carrosserie', 'Par type de véhicule'],
+              ['energie', 'Par énergie'],
+              ['boite', 'Par boîte de vitesses'],
+            ] as [FacetKind, string][]
+          ).map(([kind, label]) => {
+            const entries = facetCounts(all, kind)
+            if (entries.length < 2) return null
+            return (
+              <nav key={kind} aria-label={label} className="mt-8">
+                <h2 className="text-xs font-semibold uppercase tracking-[0.2em] text-graphite">{label}</h2>
+                <ul className="mt-4 flex flex-wrap gap-2">
+                  {entries.map((entry) => (
+                    <li key={entry.facet.slug}>
+                      <Link href={facetPath(entry.facet)} className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-4 py-2 text-sm hover:border-ink">
+                        {entry.facet.label}
+                        <span className="text-xs text-muted">{entry.count}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )
+          })}
       </section>
 
       <section className="mx-auto mt-16 max-w-7xl px-5">
@@ -142,8 +176,7 @@ export default async function AnnoncesPage({ searchParams }: { searchParams: Sea
             <p>
               Transakauto Clermont-Fd est une agence d&apos;intermédiation automobile installée 8 avenue Jean Curabet à Aubière. Les voitures présentées
               ici sont en vente à l&apos;agence : citadines, berlines, SUV, breaks et utilitaires, essence, diesel, hybrides ou
-              électriques, de toutes marques. Les prix sont ceux du vendeur, les frais d&apos;intermédiation sont annoncés sur chaque
-              fiche, sans surprise.
+              électriques, de toutes marques.
             </p>
             <p>
               Chaque achat comprend une garantie 3 mois moteur, boîte et pont, et le règlement passe par une plateforme de paiement
@@ -178,25 +211,7 @@ export default async function AnnoncesPage({ searchParams }: { searchParams: Sea
         </div>
       </section>
 
-      <JsonLd
-        data={{
-          '@type': 'AutoDealer',
-          '@id': `${ANNONCES_URL}/#agence`,
-          name: SITE.name,
-          url: ANNONCES_URL,
-          telephone: SITE.phone,
-          email: SITE.email,
-          image: `${SITE.url}/opengraph-image`,
-          address: { '@type': 'PostalAddress', streetAddress: SITE.address.street, postalCode: SITE.address.postalCode, addressLocality: SITE.address.city, addressCountry: 'FR' },
-          geo: { '@type': 'GeoCoordinates', latitude: SITE.geo.latitude, longitude: SITE.geo.longitude },
-          openingHoursSpecification: [
-            { '@type': 'OpeningHoursSpecification', dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'], opens: '10:00', closes: '19:00' },
-          ],
-          areaServed: SITE.areas,
-          sameAs: [SITE.url, ...SITE.profiles],
-          makesOffer: { '@type': 'Offer', itemOffered: { '@type': 'Car', name: "Voitures d'occasion garanties 3 mois" } },
-        }}
-      />
+      <JsonLd data={{ '@graph': [dealerJsonLd(), websiteJsonLd()] }} />
       <JsonLd
         data={{
           '@type': 'FAQPage',
@@ -213,7 +228,8 @@ export default async function AnnoncesPage({ searchParams }: { searchParams: Sea
             '@type': 'ListItem',
             position: index + 1,
             url: listingUrl(listing),
-            name: listing.title,
+            name: listingName(listing),
+            image: listing.photos[0],
           })),
         }}
       />

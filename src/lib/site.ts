@@ -44,23 +44,21 @@ export const SITE = {
   director: 'Audrey Quiclet',
   hosting: 'Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA',
 
-  areas: [
-    'Clermont-Ferrand',
-    'Aubière',
-    "Cournon-d'Auvergne",
-    'Chamalières',
-    'Beaumont',
-    'Lempdes',
-    'Pont-du-Château',
-    'Riom',
-    'Issoire',
-    'Thiers',
-    'tout le Puy-de-Dôme (63)',
+  /** Zone d'intervention : les communes par département. */
+  areaGroups: [
+    {
+      label: 'Puy-de-Dôme (63)',
+      towns: ['Clermont-Ferrand', 'Aubière', "Cournon-d'Auvergne", 'Chamalières', 'Beaumont', 'Lempdes', 'Pont-du-Château', 'Riom', 'Issoire', 'Thiers'],
+    },
   ],
 } as const
 
+/** Toutes les communes de la zone, puis le département : données structurées `areaServed`, pied de page. */
+export const SITE_AREAS: readonly string[] = [...SITE.areaGroups.flatMap((group) => group.towns), 'tout le Puy-de-Dôme (63)']
+
 export const NAV = [
+  { href: SITE.stockUrl, label: 'Voitures en vente' },
   { href: '/#services', label: 'Nos services' },
   { href: '/#process', label: 'Comment ça marche' },
-  { href: '/#faq', label: 'Questions fréquentes' },
+  { href: '/#faq', label: 'FAQ' },
 ] as const

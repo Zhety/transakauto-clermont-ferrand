@@ -1,4 +1,4 @@
-import { bodyStyle, humanTitle, listingSeoDescription, listingUrl, shortTitle, type Listing } from '@/lib/listings'
+import { bodyStyle, humanTitle, listingName, listingSeoDescription, listingUrl, type Listing } from '@/lib/listings'
 import { fetchActiveListings } from '@/lib/listings-data'
 import { SITE } from '@/lib/site'
 
@@ -11,9 +11,10 @@ export const revalidate = 600
  * image_link, price, brand, model, year, mileage, color, condition. Le VIN
  * est facultatif en France ; l'id (référence réseau) figure sur la fiche.
  *
- * Vente « en ligne » toujours déclarée (paiement sécurisé à distance) ; vente
- * « en magasin » ajoutée quand GOOGLE_STORE_CODE (code de la fiche
- * d'établissement Google) est défini, avec link_template.
+ * Vente « en magasin » uniquement, avec le code de la fiche d'établissement
+ * Google (GOOGLE_STORE_CODE) et un link_template. L'option « online » est
+ * réservée aux comptes approuvés pour la livraison dans tout le pays :
+ * déclarée sans approbation, elle rend tout le flux inéligible (décembre 2026).
  *
  * URL : https://annonces.transakautoclermontferrand.com/flux/google.xml
  */
@@ -42,6 +43,14 @@ const BODY: Record<string, string> = {
 /** Options qui déclenchent à tort le filtre « tabac et produits associés » de Merchant Center (cendrier, allume-cigare, pack fumeur). */
 const TOBACCO = /fumeur|cigar|cendrier|tabac|briquet/i
 
+/**
+ * Photos écartées du flux Google : son filtre « tabac » refuse une annonce dès
+ * qu'une image montre une cigarette, même sur un autocollant « interdit de
+ * fumer » (Jaguar XFR, bas de porte, décembre 2026). Identifiant final de l'URL mytransak.
+ */
+const EXCLUDED_PHOTOS = new Set(['01a09fe8-27f5-7f3b-86e3-9b6e14040fdf'])
+const feedPhotos = (listing: Listing): string[] => listing.photos.filter((photo) => !EXCLUDED_PHOTOS.has(photo.split('/').pop() ?? ''))
+
 function engine(energy: string | null): string | null {
   if (!energy) return null
   const value = energy.toLowerCase()
@@ -66,10 +75,10 @@ function item(listing: Listing): string {
   const url = `${listingUrl(listing)}?utm_source=google&utm_medium=vehicle_ads`
   const lines: string[] = [
     `<g:id>${escape(listing.source_ref)}</g:id>`,
-    `<g:title>${escape(shortTitle(listing))}</g:title>`,
+    // Forme recommandée par Google pour les véhicules : nom compact puis millésime (« Nissan X-Trail 1.5 Hybride 213 ch 2023 »).
+    `<g:title>${escape(`${listingName(listing)}${listing.year ? ` ${listing.year}` : ''}`)}</g:title>`,
     `<g:description>${escape(listingSeoDescription(listing))}</g:description>`,
     `<g:google_product_category>916</g:google_product_category>`,
-    `<g:vehicle_fulfillment><g:option>online</g:option></g:vehicle_fulfillment>`,
     `<g:link>${escape(url)}</g:link>`,
   ]
   if (STORE_CODE) {
@@ -77,9 +86,13 @@ function item(listing: Listing): string {
       `<g:vehicle_fulfillment><g:option>in_store</g:option><g:store_code>${escape(STORE_CODE)}</g:store_code></g:vehicle_fulfillment>`,
       `<g:link_template>${escape(url)}&amp;store={store_code}</g:link_template>`,
     )
+  } else {
+    // Sans code magasin, Google exige au moins une option : « en magasin » sans code reste accepté en diagnostic.
+    lines.push(`<g:vehicle_fulfillment><g:option>in_store</g:option></g:vehicle_fulfillment>`)
   }
-  lines.push(`<g:image_link>${escape(listing.photos[0])}</g:image_link>`)
-  for (const photo of listing.photos.slice(1, 11)) lines.push(`<g:additional_image_link>${escape(photo)}</g:additional_image_link>`)
+  const photos = feedPhotos(listing)
+  lines.push(`<g:image_link>${escape(photos[0])}</g:image_link>`)
+  for (const photo of photos.slice(1, 11)) lines.push(`<g:additional_image_link>${escape(photo)}</g:additional_image_link>`)
   lines.push(
     `<g:price>${(listing.price ?? 0).toFixed(2)} EUR</g:price>`,
     `<g:vehicle_price_type>vehicle_base_price</g:vehicle_price_type>`,
@@ -102,7 +115,7 @@ function item(listing: Listing): string {
 }
 
 export async function GET() {
-  const listings = (await fetchActiveListings()).filter((listing) => listing.photos.length > 0 && listing.price && listing.mileage != null)
+  const listings = (await fetchActiveListings()).filter((listing) => feedPhotos(listing).length > 0 && listing.price && listing.mileage != null)
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
 <channel>

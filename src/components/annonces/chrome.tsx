@@ -15,7 +15,7 @@ export function AnnoncesHeader() {
         <Link href="/" className="group inline-flex items-center gap-3" aria-label="Nos véhicules — accueil">
           <Image src={logo} alt="Transakauto" height={38} priority className="h-9 w-auto sm:h-10" />
           <span className="hidden border-l border-white/25 pl-3 text-[11px] font-medium uppercase tracking-[0.28em] text-white/70 sm:block">
-            Clermont-Ferrand · Nos véhicules
+            Clermont-Fd · Nos véhicules
           </span>
         </Link>
 
