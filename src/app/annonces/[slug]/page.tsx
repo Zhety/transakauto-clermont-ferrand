@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { preload } from 'react-dom'
 import { Gallery } from '@/components/annonces/gallery'
+import { ListingContact } from '@/components/annonces/listing-contact'
 import { ListingCard } from '@/components/annonces/listing-card'
 import { MetaViewContent } from '@/components/annonces/meta-pixel'
 import { SiteEvents } from '@/components/annonces/site-events'
@@ -27,6 +28,9 @@ import {
   listingTagline,
   listingUnavailableAfter,
   listingUrl,
+  modelFullName,
+  modelLabel,
+  modelPath,
   photoAlt,
 } from '@/lib/listings'
 import { jpegPhotoUrl } from '@/lib/social'
@@ -101,8 +105,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   }
 }
 
-const contactSubject = (name: string, ref: string) => encodeURIComponent(`Véhicule ${name} (réf. ${ref})`)
-
 export default async function ListingPage({ params }: { params: Params }) {
   const { slug } = await params
   const listing = await listingOrLeave(slug)
@@ -118,8 +120,6 @@ export default async function ListingPage({ params }: { params: Params }) {
   const intro = listingIntro(listing)
   const faq = listingFaq(listing)
   const facets = listingFacets(listing)
-  const tel = `tel:${SITE.phone.replace(/\s/g, '')}`
-  const mail = `mailto:${SITE.email}?subject=${contactSubject(name, listing.source_ref)}`
 
   return (
     <article>
@@ -136,6 +136,14 @@ export default async function ListingPage({ params }: { params: Params }) {
                   <Link href={brandPath(listing.brand)} className="hover:text-white">
                     {brandLabel(listing.brand)}
                   </Link>
+                  {listing.model && (
+                    <>
+                      <span className="mx-2 text-white/40">/</span>
+                      <Link href={modelPath(listing.brand, listing.model)} className="hover:text-white">
+                        {modelLabel(listing.model)}
+                      </Link>
+                    </>
+                  )}
                 </>
               )}
             </nav>
@@ -150,37 +158,9 @@ export default async function ListingPage({ params }: { params: Params }) {
                 pour vous.
               </p>
             )}
-            <ul className="mt-6 space-y-2 text-sm text-white/80">
-              <li>
-                {SITE.address.street}, {SITE.address.postalCode} {SITE.address.city}
-              </li>
-              <li>
-                <a href={mail} className="hover:text-white">
-                  {SITE.email}
-                </a>
-              </li>
-              <li>
-                <a href={tel} className="hover:text-white">
-                  {SITE.phoneDisplay}
-                </a>
-              </li>
-            </ul>
-            <div className="mt-7 flex flex-wrap gap-3">
-              <a
-                href={tel}
-                className="rounded-full bg-accent px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white transition-transform hover:-translate-y-px"
-              >
-                Appeler l&apos;agence
-              </a>
-              <a
-                href={mail}
-                className="rounded-full border border-white/30 px-6 py-3 text-sm font-semibold uppercase tracking-wide text-white hover:border-white"
-              >
-                Écrire à l&apos;agence
-              </a>
-            </div>
+            <ListingContact sourceRef={listing.source_ref} name={name} sold={sold} />
             <p className="mt-4 text-xs text-white/50">
-              Référence {listing.source_ref} · En ligne depuis le {formatDateFr(listing.first_seen_at)} · Actualisée le {formatDateFr(listing.updated_at)} ·
+              Référence {listing.source_ref} · Actualisée le {formatDateFr(listing.updated_at)} ·
               Véhicule visible uniquement sur rendez-vous.
             </p>
           </div>
@@ -247,6 +227,14 @@ export default async function ListingPage({ params }: { params: Params }) {
                   ,{' '}
                 </span>
               ))}
+              {listing.brand && listing.model && (
+                <>
+                  <Link href={modelPath(listing.brand, listing.model)} className="font-medium text-accent-ink underline-offset-2 hover:underline">
+                    nos {modelFullName(listing.brand, listing.model)} d&apos;occasion
+                  </Link>
+                  ,{' '}
+                </>
+              )}
               {listing.brand && (
                 <>
                   <Link href={brandPath(listing.brand)} className="font-medium text-accent-ink underline-offset-2 hover:underline">
