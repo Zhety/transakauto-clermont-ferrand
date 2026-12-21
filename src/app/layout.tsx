@@ -16,11 +16,11 @@ const noindex = process.env.NEXT_PUBLIC_NOINDEX === 'true'
 export const metadata: Metadata = {
   metadataBase: new URL(SITE.url),
   title: {
-    default: "Vendre sa voiture à Clermont-Ferrand et dans le Puy-de-Dôme | Transakauto",
+    default: "Vendre sa voiture à Clermont-Ferrand (Puy-de-Dôme) | Transakauto",
     template: `%s — ${SITE.name}`,
   },
   description:
-    "Estimation gratuite sous 24h, annonce, visites et paiement sécurisé : nous vendons votre voiture à votre place. Clermont-Ferrand, Riom, Issoire et tout le Puy-de-Dôme.",
+    "Estimation gratuite sous 24h, annonce, visites et paiement sécurisé : nous vendons votre voiture à votre place à Clermont-Ferrand et dans tout le Puy-de-Dôme.",
   applicationName: SITE.name,
   authors: [{ name: SITE.legalName }],
   creator: SITE.legalName,
@@ -42,13 +42,13 @@ export const metadata: Metadata = {
     locale: 'fr_FR',
     siteName: SITE.name,
     url: SITE.url,
-    title: "Vendre sa voiture à Clermont-Ferrand et dans le Puy-de-Dôme | Transakauto",
+    title: "Vendre sa voiture à Clermont-Ferrand (Puy-de-Dôme) | Transakauto",
     description:
       "Estimation gratuite sous 24h, vente accompagnée ou reprise immédiate. Nous vendons votre véhicule à votre place, en toute sécurité.",
   },
   twitter: {
     card: 'summary_large_image',
-    title: "Vendre sa voiture à Clermont-Ferrand et dans le Puy-de-Dôme | Transakauto",
+    title: "Vendre sa voiture à Clermont-Ferrand (Puy-de-Dôme) | Transakauto",
     description: 'Estimation gratuite sous 24h. Nous vendons votre véhicule à votre place, en toute sécurité.',
   },
   // Le blocage d'indexation vaut aussi pour les balises meta, pas seulement

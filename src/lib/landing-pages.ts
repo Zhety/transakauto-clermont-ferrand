@@ -92,7 +92,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
     updated: '2026-11-09',
     metaTitle: 'Dépôt-vente voiture à Clermont-Ferrand | Transakauto',
     metaDescription:
-      "L'alternative au dépôt-vente à Clermont-Ferrand : votre voiture reste chez vous, nous gérons annonce, visites et paiement. Commission uniquement si elle est vendue.",
+      "L'alternative au dépôt-vente à Clermont-Ferrand : votre voiture reste chez vous, nous gérons annonce, visites et paiement. Commission seulement à la vente.",
     label: 'Dépôt-vente voiture',
     eyebrow: 'Dépôt-vente automobile · Clermont-Ferrand',
     title: 'Dépôt-vente de voiture à Clermont-Ferrand, sans laisser votre voiture sur un parking',
@@ -500,7 +500,7 @@ export const LANDING_PAGES: LandingPageContent[] = [
     updated: '2026-11-09',
     metaTitle: "Acheter une voiture d'occasion à Clermont-Ferrand | Transakauto",
     metaDescription:
-      "Voitures d'occasion vendues par notre agence de Clermont-Ferrand : garantie 3 mois incluse, paiement sécurisé, accompagnement jusqu'à la remise des clés. Recherche sur demande.",
+      "Voitures d'occasion en vente à notre agence de Clermont-Ferrand : garantie 3 mois incluse, paiement sécurisé, essai sur rendez-vous. Recherche sur demande.",
     label: "Voitures d'occasion",
     eyebrow: "Achat · Voitures d'occasion",
     title: "Acheter une voiture d'occasion à Clermont-Ferrand, en toute confiance",

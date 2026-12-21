@@ -8,9 +8,9 @@ import { AGENCY_ID, MAPS_URL, faqJsonLd, pageMetadata } from '@/lib/seo'
 import { SITE, SITE_AREAS } from '@/lib/site'
 
 export const metadata: Metadata = pageMetadata({
-  title: "Vendre sa voiture à Clermont-Ferrand et dans le Puy-de-Dôme | Transakauto",
+  title: "Vendre sa voiture à Clermont-Ferrand (Puy-de-Dôme) | Transakauto",
   description:
-    'Estimation gratuite sous 24h, annonce, visites et paiement sécurisé : nous vendons votre voiture à votre place. Clermont-Ferrand, Riom, Issoire et tout le Puy-de-Dôme.',
+    'Estimation gratuite sous 24h, annonce, visites et paiement sécurisé : nous vendons votre voiture à votre place à Clermont-Ferrand et dans tout le Puy-de-Dôme.',
   path: '/',
 })
 
