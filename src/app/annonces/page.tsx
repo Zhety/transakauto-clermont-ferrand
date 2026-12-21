@@ -28,7 +28,7 @@ const FAQ = [
   },
   {
     q: 'Peut-on essayer une voiture avant d’acheter ?',
-    a: 'Bien sûr. Les véhicules se visitent et s’essaient sur rendez-vous à Aubière, 8 avenue Jean Curabet. Appelez le 06 14 90 25 48 ou écrivez-nous depuis la fiche du véhicule.',
+    a: 'Bien sûr. Les véhicules se visitent et s’essaient sur rendez-vous à Aubière, 8 avenue Jean Curabet. Appelez le 06 76 42 76 03 ou écrivez-nous depuis la fiche du véhicule.',
   },
   {
     q: 'Livrez-vous en dehors de Clermont-Ferrand ?',
