@@ -6,7 +6,7 @@
  */
 export const SITE = {
   name: 'Transakauto Clermont-Fd',
-  legalName: 'AP AUTOMOBILE (SAS)',
+  legalName: 'TFCS AUTO (SAS)',
   tagline: "Agence d'intermédiation automobile à Clermont-Ferrand",
   url: process.env.NEXT_PUBLIC_SITE_URL ?? 'https://transakautoclermontferrand.com',
 
@@ -41,7 +41,7 @@ export const SITE = {
   rcs: 'RCS Clermont-Ferrand 930 899 000',
   vat: 'TVA intracommunautaire FR82 930 899 000',
   capital: 'Capital social de 1 000 €',
-  director: 'Audrey Quiclet',
+  director: 'Théo Malochet',
   hosting: 'Vercel Inc., 440 N Barranca Ave #4133, Covina, CA 91723, USA',
 
   /** Zone d'intervention : les communes par département. */

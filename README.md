@@ -1,7 +1,7 @@
 # Transakauto Clermont-Fd — site d'acquisition de leads
 
 Site vitrine + acquisition de leads pour l'agence d'intermédiation automobile Transakauto Clermont-Fd
-(AP AUTOMOBILE, 8 avenue Jean Curabet, 63170 Aubière).
+(TFCS AUTO, 8 avenue Jean Curabet, 63170 Aubière).
 Trois pages utiles : accueil, demande d'estimation, demande de reprise. Chaque demande part par email.
 
 Stack : Next.js 15 (App Router) · React 19 · Tailwind 4 · nodemailer · zod.
@@ -52,7 +52,7 @@ Données société vérifiées au registre national des entreprises :
 
 | | |
 | --- | --- |
-| Raison sociale | AP AUTOMOBILE (SAS) |
+| Raison sociale | TFCS AUTO (SAS) |
 | Siège / agence | 8 avenue Jean Curabet, 63170 Aubière |
 | SIREN / SIRET | 930 899 000 / 930 899 000 00010 |
 | RCS | Clermont-Ferrand 930 899 000 |
