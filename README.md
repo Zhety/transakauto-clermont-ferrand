@@ -457,8 +457,8 @@ Aucune variable d'environnement nouvelle : l'outil réutilise celles du tableau 
 
 Onglet « Classement », ouvert à toute l'équipe (commerciaux compris) : un tableau des agences
 côte à côte, puis tous les commerciaux de toutes les agences classés sur le critère choisi —
-ventes, CA HT, garanties, avis Google, entrées en mandat, leads traités, RDV pris, plaquettes
-PDF produites. Période au choix (mois, année, entre deux dates). Uniquement des chiffres
+ventes, CA HT, marge HT moyenne par vente (CA HT ÷ ventes), garanties, avis Google, entrées en
+mandat, leads traités, RDV pris, plaquettes PDF produites. Période au choix (mois, année, entre deux dates). Uniquement des chiffres
 d'activité : ni commission, ni charges, ni rentabilité, aucun nom de client. Mêmes règles que
 le tableau de bord (`src/lib/ranking.ts`).
 
@@ -470,6 +470,10 @@ le tableau de bord (`src/lib/ranking.ts`).
   Sans elles, l'onglet n'affiche que cette agence.
 - Une agence partenaire qui ne répond pas n'empêche pas l'affichage : un bandeau signale que
   le classement est incomplet.
+- Une plaquette compte pour la personne qui l'a demandée. Demandée depuis un compte qui n'est
+  celui de personne dans l'espace agence (compte partagé du tableau des leads), elle compte pour
+  le commercial du mandat : le programme local envoie son nom au dépôt du PDF
+  (`plaquettes.commercial`, migration 044).
 
 ## Plaquette PDF
 
