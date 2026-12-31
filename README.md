@@ -453,6 +453,29 @@ migration [`010_agence.sql`](supabase/migrations/010_agence.sql)).
 
 Aucune variable d'environnement nouvelle : l'outil réutilise celles du tableau des leads.
 
+### Point du jour par e-mail (en place depuis le 31 décembre 2026)
+
+Du lundi au samedi à 9 h 45 (heure de Paris), les administrateurs reçoivent les chiffres du mois
+en cours, commercial par commercial : ventes, CA HT (et moyennes par commercial et par vente),
+entrées en mandat déclarées sur les RDV call center, avis Google obtenus sur les deux possibles
+par vente (avec %), garanties vendues (avec % des ventes), suivi call center (RDV du mois, à
+venir, mandat oui / non / sans réponse, rappels à faire et en retard), stock en ligne et ventes
+de la veille. Mêmes formules que le tableau de bord (`src/lib/daily-report.ts`). Un encadré
+« Leads à traiter » : combien de leads du tableau sont encore
+« À traiter », combien attendent depuis plus de 48 h, la date du plus ancien, et la répartition
+par commercial quand ils sont attribués.
+
+- Route : `GET /api/agence/rapport` avec `Authorization: Bearer <RAPPORT_TOKEN>` (variable Vercel).
+  `?dry=1` renvoie le HTML sans envoyer, `?force=1` envoie hors créneau, `?to=a@b.fr` remplace
+  les destinataires pour un essai.
+- Destinataires : réglage `rapport_quotidien_destinataires` de `agency_settings` (adresses
+  séparées par des virgules).
+- Déclenchement : deux tâches **pg_cron** Supabase, `rapport-quotidien-ete` (7 h 45 UTC) et
+  `rapport-quotidien-hiver` (8 h 45 UTC), appellent la route via `pg_net` avec le jeton lu dans
+  le Vault (`rapport_token`) ; la route n'envoie que si l'heure de Paris est 9 h, donc une seule
+  des deux passe selon la saison. Journal : `select * from cron.job_run_details order by start_time desc`.
+- Tant que le réglage des destinataires est vide, rien ne part et aucune tâche n'est programmée.
+
 ### Classement entre agences (depuis le 29 décembre 2026)
 
 Onglet « Classement », ouvert à toute l'équipe (commerciaux compris) : un tableau des agences
@@ -474,6 +497,48 @@ le tableau de bord (`src/lib/ranking.ts`).
   celui de personne dans l'espace agence (compte partagé du tableau des leads), elle compte pour
   le commercial du mandat : le programme local envoie son nom au dépôt du PDF
   (`plaquettes.commercial`, migration 044).
+
+### Demandes du site du réseau reçues par e-mail (depuis le 31 décembre 2026)
+
+Les demandes faites sur le site du réseau arrivent par e-mail dans la boîte Gmail de l'agence.
+Un script installé dans cette boîte (`scripts/gmail-leads.gs`, à coller dans script.google.com)
+les transmet toutes les cinq minutes à `POST /api/reseau/mails`, protégée par
+`Authorization: Bearer <MAILS_RESEAU_TOKEN>` (variable Vercel). Chaque mail est gardé une seule
+fois dans `network_mails` (migration 045). Le script ne modifie rien dans la boîte.
+
+- Premier passage : un aperçu (expéditeur, objet, date) des mails récents, pour reconnaître ceux
+  du réseau. Le filtre Gmail retenu est rangé dans `agency_settings`, clé `mails_reseau_filtre` ;
+  le script le reçoit une fois et ne le change plus (fonction `reinitialiser` pour repartir de zéro).
+- Mails retenus : ceux de l'adresse d'envoi du site du réseau. Objet « ESTIMATION - … » : un lead
+  « estimation » est créé dans le tableau (`src/lib/network-mail.ts`), daté de la réception du
+  mail, origine « Site du réseau transakauto.com », sans e-mail de notification (l'agence a déjà
+  le mail). Objet « CONTACT - … » (question d'un acheteur sur une annonce) : un lead
+  « contact » (pastille « Acheteur » dans le tableau, migration 046), avec l'annonce et le message.
+- Réglage `mails_reseau_depuis` : les mails reçus avant cette date restent en attente, sans lead.
+- Aucune lecture par un modèle : le format des mails est fixe.
+
+### Vente « facturée / terminée » (depuis le 31 décembre 2026)
+
+Dans le tableau des ventes vu par un administrateur (tableau de bord et historique), une colonne
+« Facturation » : un bouton pose l'état « Facturée / terminée » sur une vente validée, avec la date,
+et un lien l'annule. Les autres rôles ne voient pas la colonne et la base leur refuse le changement
+(`agency_sales.invoiced_at`, `invoiced_by`, migration 047). L'état ne modifie aucun chiffre.
+
+### Demande d'avis par e-mail (depuis le 31 décembre 2026)
+
+Dans la fenêtre « Avis Google » d'une vente, le commercial de la vente (ou un administrateur) saisit
+l'adresse du vendeur ou de l'acheteur et envoie la demande d'avis. Il suffit que la vente soit
+validée et que le nom de la personne soit renseigné ; les pièces du dossier n'ont pas à être au vert.
+
+- Le mail (`src/lib/review-request.ts`) mène à une page du site, `/avis/<identifiant>`, avec cinq
+  étoiles. À 5 étoiles, la personne est conduite sur la fiche Google de l'agence. De 1 à 4, elle
+  écrit un commentaire qui reste dans l'espace agence (fenêtre « Avis Google » de la vente).
+- Chaque envoi est une ligne de `review_requests` (migration 048) ; la vente retient l'adresse, la
+  date de la demande et la note donnée sur la page (colonne « Avis » : « demandé le … »,
+  « 3/5 chez nous », « 5/5 → Google »). L'avis réellement publié sur Google se recopie comme avant.
+- La fonction reste éteinte tant que le lien de la fiche Google n'est pas rangé dans
+  `agency_settings`, clé `avis_google_lien` (et que l'envoi de mails n'est pas réglé).
+- Routes : `GET|POST /api/agence/avis` (espace agence), `POST /api/avis` (page publique).
 
 ## Plaquette PDF
 
