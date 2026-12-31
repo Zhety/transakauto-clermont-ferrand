@@ -28,9 +28,9 @@ import { SITE } from '@/lib/site'
  */
 
 export const REPORT_RECIPIENTS_KEY = 'rapport_quotidien_destinataires'
-/** Objectifs du mois affichés dans le rapport : CA HT de l'agence et moyenne HT par vente (valeurs provisoires, à confirmer par la direction). */
-export const REVENUE_TARGET_HT = 36_000
-export const SALE_AVERAGE_TARGET_HT = 1_600
+/** Objectifs du mois fixés par la direction (31/12/2026) : CA HT de l'agence et moyenne HT par vente. */
+export const REVENUE_TARGET_HT = 45_000
+export const SALE_AVERAGE_TARGET_HT = 1_800
 
 /** Date et heure civiles à Paris, quel que soit le fuseau du serveur. */
 export function parisClock(date = new Date()): { day: string; year: number; month: number; dayOfMonth: number; hour: number; minute: number; weekday: number } {

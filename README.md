@@ -453,7 +453,7 @@ migration [`010_agence.sql`](supabase/migrations/010_agence.sql)).
 
 Aucune variable d'environnement nouvelle : l'outil réutilise celles du tableau des leads.
 
-### Point du jour par e-mail (en place depuis le 31 décembre 2026)
+### Point du jour par e-mail (depuis le 31 décembre 2026)
 
 Du lundi au samedi à 9 h 45 (heure de Paris), les administrateurs reçoivent les chiffres du mois
 en cours, commercial par commercial : ventes, CA HT (et moyennes par commercial et par vente),
@@ -474,7 +474,6 @@ par commercial quand ils sont attribués.
   `rapport-quotidien-hiver` (8 h 45 UTC), appellent la route via `pg_net` avec le jeton lu dans
   le Vault (`rapport_token`) ; la route n'envoie que si l'heure de Paris est 9 h, donc une seule
   des deux passe selon la saison. Journal : `select * from cron.job_run_details order by start_time desc`.
-- Tant que le réglage des destinataires est vide, rien ne part et aucune tâche n'est programmée.
 
 ### Classement entre agences (depuis le 29 décembre 2026)
 
@@ -536,8 +535,12 @@ validée et que le nom de la personne soit renseigné ; les pièces du dossier n
 - Chaque envoi est une ligne de `review_requests` (migration 048) ; la vente retient l'adresse, la
   date de la demande et la note donnée sur la page (colonne « Avis » : « demandé le … »,
   « 3/5 chez nous », « 5/5 → Google »). L'avis réellement publié sur Google se recopie comme avant.
-- La fonction reste éteinte tant que le lien de la fiche Google n'est pas rangé dans
-  `agency_settings`, clé `avis_google_lien` (et que l'envoi de mails n'est pas réglé).
+- Deux réglages dans `agency_settings` : `avis_google_lien` (lien de la fiche Google où l'on
+  publie un avis) et `avis_demande_active` (« oui » ouvre l'envoi aux commerciaux). Sans les
+  deux, la fenêtre « Avis Google » ne propose pas l'envoi.
+- Envoi d'essai : `GET /api/agence/avis/essai?to=a@b.fr` avec `Authorization: Bearer <RAPPORT_TOKEN>`
+  envoie le mail à l'adresse donnée, avec un vrai lien ; la demande n'est rattachée à aucune
+  vente (migration 049). Il fonctionne dès que le lien Google est réglé.
 - Routes : `GET|POST /api/agence/avis` (espace agence), `POST /api/avis` (page publique).
 
 ## Plaquette PDF
