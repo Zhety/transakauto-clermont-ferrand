@@ -529,6 +529,8 @@ Dans la fenêtre « Avis Google » d'une vente, le commercial de la vente (ou un
 l'adresse du vendeur ou de l'acheteur et envoie la demande d'avis. Il suffit que la vente soit
 validée et que le nom de la personne soit renseigné ; les pièces du dossier n'ont pas à être au vert.
 
+- Dans le mail, le véhicule est nommé par sa marque et son modèle seulement (`src/lib/vehicle-name.ts`),
+  même si la vente porte le titre complet de l'annonce.
 - Le mail (`src/lib/review-request.ts`) mène à une page du site, `/avis/<identifiant>`, avec cinq
   étoiles. À 5 étoiles, la personne est conduite sur la fiche Google de l'agence. De 1 à 4, elle
   écrit un commentaire qui reste dans l'espace agence (fenêtre « Avis Google » de la vente).
