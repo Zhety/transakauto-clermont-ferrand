@@ -15,14 +15,15 @@ export const dynamic = 'force-dynamic'
  *   GET  ?sale=<id>                    { enabled, requests } : la fonction est-elle réglée, et les demandes déjà envoyées pour cette vente
  *   POST { saleId, party, email }      envoie le mail au vendeur ou à l'acheteur, retient l'adresse sur la vente
  *
+ * Une seule demande par adresse et par personne : un second envoi à la même
+ * adresse est refusé. Un mail revenu « non remis » est signalé par
+ * `/api/agence/avis/retours` ; on corrige alors l'adresse et on renvoie.
+ *
  * Qui peut envoyer : un administrateur, le commercial de la vente ou celui avec
  * qui elle est scindée. La vente doit être validée (pas un brouillon) et le nom
  * de la personne renseigné ; les pièces du dossier n'ont pas besoin d'être au vert.
  */
 type Admin = ReturnType<typeof createAdminSupabase>
-
-/** Au moins ce délai entre deux envois à la même personne (double clic, relance trop rapprochée). */
-const RESEND_MINUTES = 10
 
 /** Lien de la fiche Google, et envoi ouvert ou non aux commerciaux (réglage posé une fois le mail validé). */
 async function googleLink(admin: Admin): Promise<string | null> {
@@ -80,9 +81,19 @@ export async function POST(request: Request) {
   const link = await googleLink(admin)
   if (!link || !isSmtpConfigured) return NextResponse.json({ error: 'La demande d’avis n’est pas encore activée.' }, { status: 503 })
 
-  const last = party === 'vendor' ? sale.vendor_review_asked_at : sale.buyer_review_asked_at
-  if (last && Date.now() - new Date(last).getTime() < RESEND_MINUTES * 60_000) {
-    return NextResponse.json({ error: `Une demande vient d’être envoyée : attendez ${RESEND_MINUTES} minutes avant de relancer.` }, { status: 429 })
+  // Une seule demande par adresse : un second envoi n'apporte rien au client, et une adresse fausse reviendrait une fois de plus.
+  const { data: already, error: alreadyError } = await admin
+    .from('review_requests')
+    .select('created_at')
+    .eq('sale_id', sale.id)
+    .eq('party', party)
+    .ilike('email', email.replace(/[%_\\]/g, '\\$&'))
+    .order('created_at', { ascending: false })
+    .limit(1)
+  if (alreadyError) return NextResponse.json({ error: alreadyError.message }, { status: 500 })
+  if (already?.length) {
+    const sentOn = new Date(already[0].created_at as string).toLocaleDateString('fr-FR', { timeZone: 'Europe/Paris' })
+    return NextResponse.json({ error: `Une demande est déjà partie à cette adresse le ${sentOn} : pas de second envoi. Pour relancer, il faut une autre adresse.` }, { status: 409 })
   }
 
   const { data: created, error: insertError } = await admin.from('review_requests').insert({ sale_id: sale.id, party, email, sent_by: session.user.id }).select('*').single()
@@ -109,7 +120,7 @@ export async function POST(request: Request) {
 
   const { data: updated, error: updateError } = await admin
     .from('agency_sales')
-    .update({ [`${party}_email`]: email, [`${party}_review_asked_at`]: requestRow.created_at })
+    .update({ [`${party}_email`]: email, [`${party}_review_asked_at`]: requestRow.created_at, [`${party}_review_bounced_at`]: null })
     .eq('id', sale.id)
     .select('*')
     .single()

@@ -531,6 +531,13 @@ validée et que le nom de la personne soit renseigné ; les pièces du dossier n
 
 - Dans le mail, le véhicule est nommé par sa marque et son modèle seulement (`src/lib/vehicle-name.ts`),
   même si la vente porte le titre complet de l'annonce.
+- Une seule demande par adresse et par personne : un second envoi à la même adresse est refusé
+  (le bouton ne sert plus qu'à écrire à une adresse corrigée).
+- Mails revenus « non remis » : toutes les dix minutes, la base appelle `/api/agence/avis/retours`
+  (jeton du point du jour, migration 052), qui lit les avis de non-remise dans la boîte d'envoi
+  (`src/lib/mail-bounces.ts`, IMAP en lecture seule, mêmes identifiants que l'envoi) et marque la
+  demande : enveloppe rouge et « adresse à corriger » dans la colonne « Avis », motif dans la fenêtre
+  « Avis Google » et dans le tableau de bord.
 - Le mail (`src/lib/review-request.ts`) mène à une page du site, `/avis/<identifiant>`, avec cinq
   étoiles. À 5 étoiles, la personne est conduite sur la fiche Google de l'agence. De 1 à 4, elle
   écrit un commentaire qui reste dans l'espace agence (fenêtre « Avis Google » de la vente).

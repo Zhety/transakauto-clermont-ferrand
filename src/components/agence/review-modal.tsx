@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { type AgencySale, REVIEW_PARTIES, REVIEW_PARTY_LABEL, type ReviewParty, buyerName, reviewOf } from '@/lib/agency'
 import { EMAIL_RE, type ReviewRequest, partyName } from '@/lib/review-request'
 import { createBrowserSupabase } from '@/lib/supabase'
-import { Modal, describeError, fieldCls, ghostBtn, labelCls, primaryBtn } from './ui'
+import { IconMail, Modal, describeError, fieldCls, ghostBtn, labelCls, primaryBtn } from './ui'
 
 /** Étoiles d'un avis : pleines en ambre, vides en gris. */
 export function Stars({ value, size = 'text-sm' }: { value: number; size?: string }) {
@@ -50,13 +50,26 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('fr-FR')
  * bouton d'envoi, puis ce qu'elle a répondu sur notre page (note, et commentaire
  * resté chez nous quand la note est de 1 à 4).
  */
-function ReviewRequestPanel({ sale, party, requests, onSent }: { sale: AgencySale; party: ReviewParty; requests: ReviewRequest[]; onSent: (sale: AgencySale, request: ReviewRequest) => void }) {
+function ReviewRequestPanel({
+  sale,
+  party,
+  requests,
+  onSent,
+}: {
+  sale: AgencySale
+  party: ReviewParty
+  requests: ReviewRequest[]
+  onSent: (sale: AgencySale, request: ReviewRequest) => void
+}) {
   const [email, setEmail] = useState((party === 'vendor' ? sale.vendor_email : sale.buyer_email) ?? '')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const known = Boolean(partyName(sale, party))
   const last = requests[0] ?? null
   const answered = requests.filter((request) => request.stars)
+  // Une seule demande par adresse : le bouton ne sert qu'à écrire à une autre adresse (adresse corrigée).
+  const typed = email.trim().toLowerCase()
+  const alreadySent = requests.some((request) => request.email.toLowerCase() === typed)
 
   async function send() {
     const to = email.trim()
@@ -83,19 +96,31 @@ function ReviewRequestPanel({ sale, party, requests, onSent }: { sale: AgencySal
       {known ? (
         <>
           <input id={`mail-${party}`} type="email" autoComplete="off" placeholder="adresse@exemple.fr" className={fieldCls} value={email} onChange={(event) => setEmail(event.target.value)} />
-          <button type="button" onClick={() => void send()} disabled={sending || !email.trim()} className={`${primaryBtn} mt-2 w-full`}>
-            {sending ? 'Envoi…' : last ? 'Renvoyer la demande d’avis' : 'Envoyer la demande d’avis'}
+          <button type="button" onClick={() => void send()} disabled={sending || !email.trim() || alreadySent} className={`${primaryBtn} mt-2 w-full`}>
+            {sending ? 'Envoi…' : last ? 'Envoyer à cette autre adresse' : 'Envoyer la demande d’avis'}
           </button>
+          {alreadySent && <p className="mt-2 text-xs text-muted">{last?.bounced_at ? 'Corrigez l’adresse ci-dessus pour renvoyer la demande.' : 'Demande déjà envoyée à cette adresse : pas de second envoi.'}</p>}
         </>
       ) : (
         <p className="text-xs text-muted">{party === 'vendor' ? 'Renseignez d’abord le vendeur sur la vente.' : 'Renseignez d’abord l’acheteur sur la vente.'}</p>
       )}
       {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
-      {last && (
-        <p className="mt-2 text-xs text-muted">
-          Demande envoyée le {day(last.created_at)} à {last.email}
-          {requests.length > 1 ? ` (${requests.length} envois)` : ''}
-          {answered.length === 0 ? ' · pas encore de réponse' : ''}
+      {last?.bounced_at && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-red-700">
+          <IconMail className="mt-px h-3.5 w-3.5 shrink-0" />
+          <span>
+            Mail du {day(last.created_at)} à {last.email} non remis : {last.bounce_reason ?? 'mail non remis'}.
+          </span>
+        </p>
+      )}
+      {last && !last.bounced_at && (
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-muted">
+          <IconMail className="mt-px h-3.5 w-3.5 shrink-0 text-emerald-700" />
+          <span>
+            Mail envoyé le {day(last.created_at)} à {last.email}
+            {requests.length > 1 ? ` (${requests.length} envois)` : ''}
+            {answered.length === 0 ? ' · pas encore de réponse' : ''}
+          </span>
         </p>
       )}
       {answered.map((request) => (
@@ -240,18 +265,29 @@ export function ReviewCell({ sale, onClick }: { sale: AgencySale; onClick?: () =
     party,
     review: reviewOf(sale, party),
     asked: party === 'vendor' ? sale.vendor_review_asked_at : sale.buyer_review_asked_at,
+    bounced: party === 'vendor' ? sale.vendor_review_bounced_at : sale.buyer_review_bounced_at,
     feedback: party === 'vendor' ? sale.vendor_feedback_stars : sale.buyer_feedback_stars,
   }))
   const content = (
     <span className="inline-flex flex-col gap-0.5">
-      {items.map(({ party, review, asked, feedback }) => (
+      {items.map(({ party, review, asked, bounced, feedback }) => (
         <span key={party} className="inline-flex items-center gap-1.5 whitespace-nowrap text-xs" title={review?.text ?? undefined}>
           <span className="w-3 text-muted">{party === 'vendor' ? 'V' : 'A'}</span>
+          {asked && (
+            <span className={bounced ? 'text-red-700' : 'text-emerald-700'} title={bounced ? `Mail du ${new Date(asked).toLocaleDateString('fr-FR')} non remis : adresse à corriger` : `Mail de demande d’avis envoyé le ${new Date(asked).toLocaleDateString('fr-FR')}`}>
+              <IconMail className="h-3.5 w-3.5" />
+              <span className="sr-only">{bounced ? 'Mail non remis' : 'Mail envoyé'}</span>
+            </span>
+          )}
           {review ? (
             <Stars value={review.stars} size="text-xs" />
           ) : feedback ? (
             <span className={feedback === 5 ? 'text-emerald-700' : 'text-amber-700'} title={feedback === 5 ? 'A choisi 5 étoiles sur notre page : conduit(e) sur Google' : 'Note donnée sur notre page, restée chez nous'}>
               {feedback === 5 ? '5/5 → Google' : `${feedback}/5 chez nous`}
+            </span>
+          ) : asked && bounced ? (
+            <span className="text-red-700" title="Le mail de demande d’avis est revenu : corrigez l’adresse dans la fenêtre « Avis Google »">
+              adresse à corriger
             </span>
           ) : asked ? (
             <span className="text-muted" title="Demande d’avis envoyée par e-mail, pas encore de réponse">

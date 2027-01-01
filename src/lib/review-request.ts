@@ -37,6 +37,9 @@ export interface ReviewRequest {
   page_opens: number
   /** Alerte envoyée à l'agence pour une note de 1 à 4. */
   alerted_at: string | null
+  /** Mail revenu « non remis » (avis de non-remise lu dans la boîte d'envoi), et motif en clair. */
+  bounced_at: string | null
+  bounce_reason: string | null
 }
 
 export const STAR_LEGENDS: Record<number, string> = { 1: 'Très déçu(e)', 2: 'Déçu(e)', 3: 'Moyen', 4: 'Bien', 5: 'Excellent !' }
